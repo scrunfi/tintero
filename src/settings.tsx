@@ -6,6 +6,8 @@ export interface AppSettings {
   fontSize: number;
   lineHeight: number;
   pageWidth: number;
+  fullWidth: boolean;
+  focusFullscreen: boolean;
   typewriter: boolean;
   spellcheck: boolean;
   paragraphFocus: boolean;
@@ -17,7 +19,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  theme: 'claro', editorFont: 'Literata', fontSize: 18, lineHeight: 1.7, pageWidth: 760,
+  theme: 'claro', editorFont: 'Literata', fontSize: 18, lineHeight: 1.7, pageWidth: 760, fullWidth: false, focusFullscreen: false,
   typewriter: false, spellcheck: true, paragraphFocus: false, indent: true,
   autoSnapshotMinutes: 0, autoBackupMinutes: 10, focusBackground: '', sound: false,
 };

@@ -38,4 +38,4 @@ Los proyectos también se guardan en el navegador (IndexedDB). Copias adicionale
 
 **Extras:** tipografía española automática (`--` → raya, `<<` `>>` → « », `...` → …), exportación a Markdown y HTML, «Biblia del proyecto» con todas las fichas, duplicar proyecto, portada (también en el ePub), preguntas de la entrevista personalizables y secciones nuevas.
 
-Atajos: `Ctrl+Mayús+E` o `F11` modo concentración · `Ctrl+Mayús+F` buscar.
+Atajos: `Ctrl+Mayús+E` modo concentración (F11 es la pantalla completa normal del navegador) · `Ctrl+Mayús+F` buscar.

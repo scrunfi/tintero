@@ -424,3 +424,8 @@ input[type='range'] { padding: 0; accent-color: var(--accent); }
 .side-sync .sync-badge { font-size: .76rem; padding: 2px 10px; }
 .ok-text { color: #2e9a52; }
 form .btn[type='submit'] { width: 100%; justify-content: center; }
+html, body, #root, .app { width: 100%; }
+.app { height: 100vh; height: 100dvh; }
+.focus-mode { width: 100vw; height: 100vh; height: 100dvh; }
+.focus-scroll { padding-left: 4vw; padding-right: 4vw; }
+.focus-top { flex-wrap: wrap; }

@@ -21,7 +21,7 @@ export default function Manuscript() {
   const ms = sortManuscript(parts, chapters, scenes).filter((x) => !only || x.chapter.id === only);
   const partName = new Map(parts.map((x) => [x.id, x.title]));
   const total = ms.reduce((a, x) => a + x.scenes.reduce((b, s) => b + s.words, 0), 0);
-  const style = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': st.fontSize + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.pageWidth + 'px' } as React.CSSProperties;
+  const style = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': st.fontSize + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.fullWidth ? '100%' : st.pageWidth + 'px' } as React.CSSProperties;
   let lastPart: string | null = null;
 
   return (

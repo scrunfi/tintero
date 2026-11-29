@@ -39,17 +39,29 @@ export default function SceneEditor() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e')) { e.preventDefault(); setFocus((f) => !f); }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') { e.preventDefault(); setFocus((f) => !f); }
       if (e.key === 'Escape' && focus) setFocus(false);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [focus]);
 
+  // Pantalla completa solo si el usuario lo pide, y solo la deshacemos si la activamos nosotros.
+  const ownFs = useRef(false);
   useEffect(() => {
-    if (focus) document.documentElement.requestFullscreen?.().catch(() => {});
-    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (focus && st.focusFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().then(() => { ownFs.current = true; }).catch(() => {});
+    }
+    if (!focus && ownFs.current) {
+      ownFs.current = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
   }, [focus]);
+  useEffect(() => {
+    const onFs = () => { if (!document.fullscreenElement) ownFs.current = false; window.dispatchEvent(new Event('resize')); };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
 
   if (scene === undefined || !p) return null;
   if (scene === null) return <div className="page pad">Escena no encontrada. <Link to={`/p/${pid}/capitulos`}>Volver a capítulos</Link></div>;
@@ -71,7 +83,7 @@ export default function SceneEditor() {
     }
   };
 
-  const pageStyle = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': st.fontSize + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.pageWidth + 'px' } as React.CSSProperties;
+  const pageStyle = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': st.fontSize + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.fullWidth ? '100%' : st.pageWidth + 'px' } as React.CSSProperties;
 
   const editorEl = (
     <RichEditor
@@ -99,6 +111,12 @@ export default function SceneEditor() {
           <span className="grow" />
           <label className="check small"><input type="checkbox" checked={st.typewriter} onChange={(e) => set({ typewriter: e.target.checked })} /> Máquina de escribir</label>
           <label className="check small"><input type="checkbox" checked={st.paragraphFocus} onChange={(e) => set({ paragraphFocus: e.target.checked })} /> Foco en párrafo</label>
+          <label className="check small"><input type="checkbox" checked={st.fullWidth} onChange={(e) => set({ fullWidth: e.target.checked })} /> Todo el ancho</label>
+          <label className="check small" title="Ocultar también la barra del navegador o de la ventana"><input type="checkbox" checked={st.focusFullscreen} onChange={(e) => {
+            set({ focusFullscreen: e.target.checked });
+            if (e.target.checked && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => { ownFs.current = true; }).catch(() => {});
+            if (!e.target.checked && ownFs.current && document.fullscreenElement) { ownFs.current = false; document.exitFullscreen().catch(() => {}); }
+          }} /> Pantalla completa</label>
           <button className="btn small" onClick={() => setFocus(false)}>Salir (Esc)</button>
         </div>
         <div className="focus-scroll scroll-y">{editorEl}</div>
@@ -132,7 +150,7 @@ export default function SceneEditor() {
         </div>
         <button className="btn" title="Escena anterior" disabled={!prev} onClick={() => prev && nav(`/p/${pid}/escena/${prev.id}`)}>‹</button>
         <button className="btn" title="Escena siguiente" disabled={!next} onClick={() => next && nav(`/p/${pid}/escena/${next.id}`)}>›</button>
-        <button className="btn primary" title="Modo concentración (F11 o Ctrl+Mayús+E)" onClick={() => setFocus(true)}>⛶ Concentración</button>
+        <button className="btn primary" title="Modo concentración (Ctrl+Mayús+E)" onClick={() => setFocus(true)}>⛶ Concentración</button>
       </div>
       <div className="scene-body">
         <div className="editor-scroll scroll-y" style={pageStyle}>{editorEl}</div>

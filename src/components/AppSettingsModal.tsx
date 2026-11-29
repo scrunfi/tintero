@@ -27,7 +27,9 @@ export default function AppSettingsModal({ onClose }: { onClose: () => void }) {
           </label>
           <label className="field"><span>Tamaño de letra: {s.fontSize}px</span><input type="range" min={13} max={28} value={s.fontSize} onChange={(e) => set({ fontSize: +e.target.value })} /></label>
           <label className="field"><span>Interlineado: {s.lineHeight}</span><input type="range" min={1.2} max={2.4} step={0.1} value={s.lineHeight} onChange={(e) => set({ lineHeight: +e.target.value })} /></label>
-          <label className="field"><span>Ancho de la página: {s.pageWidth}px</span><input type="range" min={480} max={1200} step={20} value={s.pageWidth} onChange={(e) => set({ pageWidth: +e.target.value })} /></label>
+          <label className="field"><span>Ancho de la página: {s.pageWidth}px</span><input type="range" min={480} max={1600} step={20} disabled={s.fullWidth} value={s.pageWidth} onChange={(e) => set({ pageWidth: +e.target.value })} /></label>
+          <label className="check"><input type="checkbox" checked={s.fullWidth} onChange={(e) => set({ fullWidth: e.target.checked })} /> Usar todo el ancho de la ventana</label>
+          <label className="check"><input type="checkbox" checked={s.focusFullscreen} onChange={(e) => set({ focusFullscreen: e.target.checked })} /> El modo concentración activa la pantalla completa</label>
           <label className="check"><input type="checkbox" checked={s.indent} onChange={(e) => set({ indent: e.target.checked })} /> Sangría en la primera línea de los párrafos</label>
           <label className="check"><input type="checkbox" checked={s.spellcheck} onChange={(e) => set({ spellcheck: e.target.checked })} /> Corrector ortográfico del navegador</label>
           <label className="check"><input type="checkbox" checked={s.typewriter} onChange={(e) => set({ typewriter: e.target.checked })} /> Modo máquina de escribir (línea actual centrada)</label>
