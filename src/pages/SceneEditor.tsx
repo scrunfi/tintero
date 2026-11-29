@@ -1,0 +1,306 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { Editor } from '@tiptap/react';
+import { db, type Project, type Scene, type Snapshot } from '../db';
+import { useChapters, useCharacters, useParts, usePid, usePlaces, useProject, useScenes, useStats, useStrands, useThings } from '../hooks';
+import { saveSceneContent, sortManuscript, deleteScene } from '../lib/data';
+import { POV_MODES, STATUS } from '../lib/constants';
+import { fmtDate, fmtNum, stripHtml, todayStr, uid, wordsOfHtml } from '../lib/util';
+import RichEditor, { listComments, removeComment, updateComment, type CommentInfo } from '../components/RichEditor';
+import RefViewer from '../components/RefViewer';
+import { ChipSelect, EditableTitle, Modal, Progress, PromptModal, TextField } from '../components/ui';
+import { useSettings } from '../settings';
+
+type Panel = '' | 'detalles' | 'comentarios' | 'instantaneas' | 'referencia' | 'notas';
+
+export default function SceneEditor() {
+  const pid = usePid();
+  const { sid } = useParams();
+  const nav = useNavigate();
+  const p = useProject(pid);
+  const scene = useLiveQuery(() => db.scenes.get(sid!), [sid]);
+  const chapters = useChapters(pid);
+  const parts = useParts(pid);
+  const all = useScenes(pid);
+  const stats = useStats(pid);
+  const { s: st, set } = useSettings();
+  const [panel, setPanel] = useState<Panel>(() => (localStorage.getItem('tintero.panel') as Panel) ?? 'detalles');
+  const [focus, setFocus] = useState(false);
+  const [words, setWords] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [comments, setComments] = useState<CommentInfo[]>([]);
+  const startWords = useRef<number | null>(null);
+  const lastAuto = useRef(Date.now());
+
+  useEffect(() => { startWords.current = null; lastAuto.current = Date.now(); }, [sid]);
+  useEffect(() => { if (scene && startWords.current === null) startWords.current = scene.words; }, [scene]);
+  useEffect(() => { try { localStorage.setItem('tintero.panel', panel); } catch { /* */ } }, [panel]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'F11' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e')) { e.preventDefault(); setFocus((f) => !f); }
+      if (e.key === 'Escape' && focus) setFocus(false);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [focus]);
+
+  useEffect(() => {
+    if (focus) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, [focus]);
+
+  if (scene === undefined || !p) return null;
+  if (scene === null) return <div className="page pad">Escena no encontrada. <Link to={`/p/${pid}/capitulos`}>Volver a capítulos</Link></div>;
+
+  const ch = chapters.find((c) => c.id === scene.chapterId);
+  const flat = sortManuscript(parts, chapters, all).flatMap((x) => x.scenes);
+  const idx = flat.findIndex((x) => x.id === scene.id);
+  const prev = flat[idx - 1];
+  const next = flat[idx + 1];
+  const up = (patch: Partial<Scene>) => db.scenes.update(scene.id, { ...patch, updatedAt: Date.now() });
+  const today = stats.find((x) => x.date === todayStr())?.words ?? 0;
+  const session = words - (startWords.current ?? words);
+
+  const onTick = () => {
+    if (editor) setComments(listComments(editor));
+    if (st.autoSnapshotMinutes && Date.now() - lastAuto.current > st.autoSnapshotMinutes * 60000) {
+      lastAuto.current = Date.now();
+      db.scenes.get(scene.id).then((cur) => cur && db.snapshots.add({ id: uid(), projectId: pid, sceneId: scene.id, title: 'Automática', content: cur.content, words: cur.words, createdAt: Date.now() }));
+    }
+  };
+
+  const pageStyle = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': st.fontSize + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.pageWidth + 'px' } as React.CSSProperties;
+
+  const editorEl = (
+    <RichEditor
+      key={scene.id}
+      value={scene.content}
+      toolbar={focus ? 'none' : 'full'}
+      className={'manuscript' + (st.indent ? ' indent' : '')}
+      placeholder="Empieza a escribir tu escena…"
+      spellcheck={st.spellcheck}
+      typewriter={st.typewriter}
+      paragraphFocus={st.paragraphFocus}
+      onSave={(html) => saveSceneContent(scene, html)}
+      onWords={setWords}
+      onEditor={(e) => { setEditor(e); setComments(listComments(e)); }}
+      onChangeTick={onTick}
+      autofocus
+    />
+  );
+
+  if (focus) {
+    return (
+      <div className="focus-mode" style={{ ...pageStyle, ...(st.focusBackground ? { backgroundImage: `url(${st.focusBackground})` } : {}) }}>
+        <div className="focus-top">
+          <span>{scene.title}</span>
+          <span className="grow" />
+          <label className="check small"><input type="checkbox" checked={st.typewriter} onChange={(e) => set({ typewriter: e.target.checked })} /> Máquina de escribir</label>
+          <label className="check small"><input type="checkbox" checked={st.paragraphFocus} onChange={(e) => set({ paragraphFocus: e.target.checked })} /> Foco en párrafo</label>
+          <button className="btn small" onClick={() => setFocus(false)}>Salir (Esc)</button>
+        </div>
+        <div className="focus-scroll scroll-y">{editorEl}</div>
+        <div className="focus-bottom">
+          {fmtNum(words)} palabras{scene.wordTarget ? ` / ${fmtNum(scene.wordTarget)}` : ''} · sesión {session >= 0 ? '+' : ''}{fmtNum(session)} · hoy {fmtNum(today)}{p.dailyGoal ? ` / ${fmtNum(p.dailyGoal)}` : ''}
+          {p.dailyGoal > 0 && <Progress value={today} max={p.dailyGoal} />}
+        </div>
+      </div>
+    );
+  }
+
+  const tab = (k: Panel, label: string, n?: number) => (
+    <button className={panel === k ? 'on' : ''} onClick={() => setPanel(panel === k ? '' : k)}>{label}{n ? ` (${n})` : ''}</button>
+  );
+
+  return (
+    <div className="page full scene-page">
+      <div className="page-bar">
+        <div className="crumbs">
+          <Link to={`/p/${pid}/capitulos/${ch?.id}`} className="crumb">‹ {ch?.title}</Link>
+          <EditableTitle value={scene.title} onSave={(title) => up({ title })} className="h3" />
+        </div>
+        <span className="grow" />
+        <select className="status-sel" value={scene.status} style={{ borderColor: STATUS[scene.status].color }} onChange={(e) => up({ status: e.target.value as any })}>
+          {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
+        </select>
+        <div className="word-box" title="Palabras de la escena · escritas en esta sesión · escritas hoy">
+          <strong>{fmtNum(words)}</strong>{scene.wordTarget ? ` / ${fmtNum(scene.wordTarget)}` : ''} pal.
+          <span className="muted small"> · sesión {session >= 0 ? '+' : ''}{fmtNum(session)} · hoy {fmtNum(today)}</span>
+          {scene.wordTarget > 0 && <Progress value={words} max={scene.wordTarget} />}
+        </div>
+        <button className="btn" title="Escena anterior" disabled={!prev} onClick={() => prev && nav(`/p/${pid}/escena/${prev.id}`)}>‹</button>
+        <button className="btn" title="Escena siguiente" disabled={!next} onClick={() => next && nav(`/p/${pid}/escena/${next.id}`)}>›</button>
+        <button className="btn primary" title="Modo concentración (F11 o Ctrl+Mayús+E)" onClick={() => setFocus(true)}>⛶ Concentración</button>
+      </div>
+      <div className="scene-body">
+        <div className="editor-scroll scroll-y" style={pageStyle}>{editorEl}</div>
+        {panel && (
+          <aside className="inspector scroll-y">
+            {panel === 'detalles' && <Details scene={scene} pid={pid} p={p} up={up} onDelete={async () => {
+              if (!confirm('¿Eliminar esta escena y sus instantáneas?')) return;
+              await deleteScene(scene.id);
+              nav(`/p/${pid}/capitulos/${scene.chapterId}`);
+            }} />}
+            {panel === 'notas' && <>
+              <h4>Notas de la escena</h4>
+              <RichEditor key={scene.id + 'n'} value={scene.notes} placeholder="Ideas, pendientes, cosas por investigar…" onSave={(notes) => up({ notes })} />
+            </>}
+            {panel === 'comentarios' && <Comments editor={editor} comments={comments} refresh={() => editor && setComments(listComments(editor))} />}
+            {panel === 'instantaneas' && <Snapshots scene={scene} pid={pid} />}
+            {panel === 'referencia' && <RefViewer pid={pid} exclude={scene.id} />}
+          </aside>
+        )}
+        <div className="inspector-tabs">
+          {tab('detalles', 'Detalles')}
+          {tab('notas', 'Notas')}
+          {tab('comentarios', 'Comentarios', comments.length)}
+          {tab('instantaneas', 'Instantáneas')}
+          {tab('referencia', 'Referencia')}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Details({ scene, pid, p, up, onDelete }: { scene: Scene; pid: string; p: Project; up: (p: Partial<Scene>) => void; onDelete: () => void }) {
+  const chars = useCharacters(pid);
+  const places = usePlaces(pid);
+  const things = useThings(pid);
+  const strands = useStrands(pid);
+  const [kw, setKw] = useState('');
+  const allKw = [...new Set((useScenes(pid)).flatMap((s) => s.keywords || []))];
+  return (
+    <div className="details">
+      <TextField label="Sinopsis" multiline value={scene.synopsis} onSave={(synopsis) => up({ synopsis })} placeholder="De qué trata esta escena (aparece en el tablero de corcho)" />
+      <label className="field"><span>Etiqueta</span>
+        <select value={scene.labelId} onChange={(e) => up({ labelId: e.target.value })}>
+          <option value="">— Sin etiqueta —</option>{p.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+      </label>
+      <div className="field"><span>Punto de vista</span>
+        <div className="row tight">
+          <select value={scene.povId} onChange={(e) => up({ povId: e.target.value })}>
+            <option value="">— Personaje —</option>{chars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select value={scene.povMode} onChange={(e) => up({ povMode: e.target.value as any })}>
+            {Object.entries(POV_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="field"><span>Personajes en escena</span><ChipSelect options={chars.map((c) => ({ id: c.id, label: c.name, color: c.color }))} value={scene.characterIds} onChange={(characterIds) => up({ characterIds })} /></div>
+      <div className="field"><span>Lugares</span><ChipSelect options={places.map((c) => ({ id: c.id, label: c.name }))} value={scene.locationIds} onChange={(locationIds) => up({ locationIds })} /></div>
+      <div className="field"><span>Objetos</span><ChipSelect options={things.map((c) => ({ id: c.id, label: c.name }))} value={scene.objectIds} onChange={(objectIds) => up({ objectIds })} /></div>
+      <div className="field"><span>Hilos narrativos</span><ChipSelect options={strands.map((c) => ({ id: c.id, label: c.name, color: c.color }))} value={scene.strandIds} onChange={(strandIds) => up({ strandIds })} /></div>
+      <div className="grid2 tight">
+        <label className="field"><span>Fecha y hora (inicio)</span><input type="datetime-local" value={scene.time} onChange={(e) => up({ time: e.target.value })} /></label>
+        <label className="field"><span>Fin (opcional)</span><input type="datetime-local" value={scene.timeEnd} onChange={(e) => up({ timeEnd: e.target.value })} /></label>
+      </div>
+      <div className="field"><span>Palabras clave</span>
+        <div className="chips">
+          {(scene.keywords || []).map((k) => <span key={k} className="chip">{k}<button onClick={() => up({ keywords: scene.keywords.filter((x) => x !== k) })}>×</button></span>)}
+          <input list="kw-list" className="chip-add" value={kw} placeholder="Añadir…" onChange={(e) => setKw(e.target.value)} onKeyDown={(e) => {
+            if (e.key === 'Enter' && kw.trim()) { up({ keywords: [...new Set([...(scene.keywords || []), kw.trim()])] }); setKw(''); }
+          }} />
+          <datalist id="kw-list">{allKw.map((k) => <option key={k} value={k} />)}</datalist>
+        </div>
+      </div>
+      <label className="field"><span>Objetivo de palabras de la escena</span><input type="number" min={0} step={100} value={scene.wordTarget || ''} onChange={(e) => up({ wordTarget: +e.target.value })} /></label>
+      <label className="check"><input type="checkbox" checked={scene.include} onChange={(e) => up({ include: e.target.checked })} /> Incluir al exportar el manuscrito</label>
+      <p className="small muted">Creada {fmtDate(scene.createdAt)} · modificada {fmtDate(scene.updatedAt)}</p>
+      <button className="btn danger small" onClick={onDelete}>Eliminar escena</button>
+    </div>
+  );
+}
+
+function Comments({ editor, comments, refresh }: { editor: Editor | null; comments: CommentInfo[]; refresh: () => void }) {
+  const [edit, setEdit] = useState<CommentInfo | null>(null);
+  return (
+    <div>
+      <h4>Comentarios</h4>
+      <p className="small muted">Selecciona texto y pulsa 💬 en la barra de herramientas para añadir un comentario. No se incluyen al exportar.</p>
+      {comments.length === 0 && <p className="muted">No hay comentarios en esta escena.</p>}
+      {comments.map((c) => (
+        <div key={c.cid} className="comment-card" onClick={() => { editor?.chain().focus().setTextSelection(c.from).scrollIntoView().run(); }}>
+          <div className="comment-excerpt">«{c.excerpt.slice(0, 80)}{c.excerpt.length > 80 ? '…' : ''}»</div>
+          <div>{c.text}</div>
+          <div className="row tight">
+            <button className="link small" onClick={(e) => { e.stopPropagation(); setEdit(c); }}>Editar</button>
+            <button className="link small danger" onClick={(e) => { e.stopPropagation(); if (editor) { removeComment(editor, c.cid); refresh(); } }}>Resolver / borrar</button>
+          </div>
+        </div>
+      ))}
+      {edit && <PromptModal title="Editar comentario" label="Comentario" initial={edit.text} onClose={() => setEdit(null)} onSubmit={(t) => { if (editor) { updateComment(editor, edit.cid, t); refresh(); } }} />}
+    </div>
+  );
+}
+
+function Snapshots({ scene, pid }: { scene: Scene; pid: string }) {
+  const snaps = useLiveQuery(() => db.snapshots.where('sceneId').equals(scene.id).reverse().sortBy('createdAt'), [scene.id]) ?? [];
+  const [naming, setNaming] = useState(false);
+  const [view, setView] = useState<Snapshot | null>(null);
+  const take = (title: string) => db.snapshots.add({ id: uid(), projectId: pid, sceneId: scene.id, title, content: scene.content, words: scene.words, createdAt: Date.now() });
+  const restore = async (s: Snapshot) => {
+    if (!confirm('¿Restaurar esta instantánea? Se guardará una instantánea del texto actual antes de sustituirlo.')) return;
+    const cur = (await db.scenes.get(scene.id))!;
+    await db.snapshots.add({ id: uid(), projectId: pid, sceneId: scene.id, title: 'Antes de restaurar', content: cur.content, words: cur.words, createdAt: Date.now() });
+    await saveSceneContent(cur, s.content);
+    setView(null);
+  };
+  return (
+    <div>
+      <h4>Instantáneas</h4>
+      <p className="small muted">Guarda versiones de la escena para poder volver atrás o comparar revisiones.</p>
+      <button className="btn primary small" onClick={() => setNaming(true)}>📸 Tomar instantánea</button>
+      <div className="snap-list">
+        {snaps.map((s) => (
+          <div key={s.id} className="snap">
+            <div className="grow" onClick={() => setView(s)}>
+              <strong>{s.title}</strong>
+              <div className="small muted">{fmtDate(s.createdAt)} · {fmtNum(s.words)} pal.</div>
+            </div>
+            <button className="icon-btn danger" title="Eliminar" onClick={() => confirm('¿Eliminar la instantánea?') && db.snapshots.delete(s.id)}>🗑</button>
+          </div>
+        ))}
+      </div>
+      {naming && <PromptModal title="Nueva instantánea" label="Nombre" initial={`Revisión ${snaps.length + 1}`} onClose={() => setNaming(false)} onSubmit={take} />}
+      {view && <SnapshotView snap={view} current={scene.content} onClose={() => setView(null)} onRestore={() => restore(view)} />}
+    </div>
+  );
+}
+
+function SnapshotView({ snap, current, onClose, onRestore }: { snap: Snapshot; current: string; onClose: () => void; onRestore: () => void }) {
+  const [compare, setCompare] = useState(false);
+  return (
+    <Modal title={`${snap.title} — ${fmtDate(snap.createdAt)}`} onClose={onClose} wide
+      footer={<><label className="check"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> Comparar con el texto actual</label><span className="grow" /><button className="btn" onClick={onClose}>Cerrar</button><button className="btn primary" onClick={onRestore}>Restaurar esta versión</button></>}>
+      {compare ? <Diff a={stripHtml(snap.content)} b={stripHtml(current)} /> : <div className="prose snap-view" dangerouslySetInnerHTML={{ __html: snap.content || '<p><em>(vacía)</em></p>' }} />}
+    </Modal>
+  );
+}
+
+/** Comparación palabra a palabra (LCS) entre la instantánea y el texto actual. */
+function Diff({ a, b }: { a: string; b: string }) {
+  const A = a.split(/(\s+)/);
+  const B = b.split(/(\s+)/);
+  if (A.length * B.length > 4_000_000) return <p className="muted">El texto es demasiado largo para compararlo palabra a palabra. Diferencia: {wordsOfHtml(b) - wordsOfHtml(a)} palabras.</p>;
+  const n = A.length, m = B.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out: { t: string; k: 0 | 1 | 2 }[] = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { out.push({ t: A[i], k: 0 }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ t: A[i++], k: 1 });
+    else out.push({ t: B[j++], k: 2 });
+  }
+  while (i < n) out.push({ t: A[i++], k: 1 });
+  while (j < m) out.push({ t: B[j++], k: 2 });
+  return (
+    <div className="diff">
+      <p className="small muted"><del>Tachado</del>: solo en la instantánea · <ins>Subrayado</ins>: añadido en el texto actual</p>
+      {out.map((x, k) => (x.k === 0 ? <span key={k}>{x.t}</span> : x.k === 1 ? <del key={k}>{x.t}</del> : <ins key={k}>{x.t}</ins>))}
+    </div>
+  );
+}

@@ -1,0 +1,181 @@
+import Dexie, { type Table } from 'dexie';
+
+export interface Label { id: string; name: string; color: string }
+
+export interface CompileSettings {
+  chapterTitles: boolean;
+  chapterNumbering: 'none' | 'arabic' | 'roman' | 'words';
+  chapterPrefix: string;
+  sceneTitles: boolean;
+  sceneSeparator: string;
+  includeParts: boolean;
+  font: string;
+  fontSize: number;
+  lineHeight: number;
+  titlePage: boolean;
+  onlyIncluded: boolean;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  subtitle: string;
+  author: string;
+  language: string;
+  genre: string;
+  createdAt: number;
+  updatedAt: number;
+  premise: string;
+  fabula: string;
+  setting: string;
+  notes: string;
+  wordGoal: number;
+  dailyGoal: number;
+  deadline: string;
+  labels: Label[];
+  customQuestions: Record<string, string[]>;
+  extraSections: { key: string; title: string; questions: string[] }[];
+  relationLayout: Record<string, { x: number; y: number }>;
+  compile: CompileSettings;
+  cover?: string;
+}
+
+export interface Strand { id: string; projectId: string; name: string; description: string; color: string; order: number }
+
+export interface SectionData { mode: 'interview' | 'free'; answers: Record<string, string>; free: string }
+
+export interface ImageItem { id: string; name: string; data: string; caption: string }
+
+export interface Character {
+  id: string;
+  projectId: string;
+  kind: 'main' | 'secondary';
+  name: string;
+  aka: string;
+  role: string;
+  group: string;
+  color: string;
+  summary: string;
+  description: string;
+  sections: Record<string, SectionData>;
+  images: ImageItem[];
+  order: number;
+  createdAt: number;
+}
+
+export interface Place {
+  id: string; projectId: string; name: string; nation: string; region: string; city: string;
+  group: string; description: string; images: ImageItem[]; order: number; createdAt: number;
+}
+
+export interface Thing {
+  id: string; projectId: string; name: string; group: string; description: string;
+  images: ImageItem[]; order: number; createdAt: number;
+}
+
+export interface Relation {
+  id: string; projectId: string; source: string; target: string; label: string; color: string;
+  style: 'solid' | 'dashed'; directed: boolean;
+}
+
+export interface Part { id: string; projectId: string; title: string; order: number }
+
+export interface Chapter {
+  id: string; projectId: string; partId: string | null; title: string; reason: string; notes: string;
+  order: number; createdAt: number;
+}
+
+export type SceneStatus = 'todo' | 'progress' | 'done';
+
+export interface Scene {
+  id: string;
+  projectId: string;
+  chapterId: string;
+  title: string;
+  order: number;
+  status: SceneStatus;
+  labelId: string;
+  synopsis: string;
+  content: string;
+  notes: string;
+  povId: string;
+  povMode: '' | 'first' | 'second' | 'third' | 'omniscient';
+  characterIds: string[];
+  locationIds: string[];
+  objectIds: string[];
+  strandIds: string[];
+  time: string;
+  timeEnd: string;
+  keywords: string[];
+  wordTarget: number;
+  words: number;
+  include: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Snapshot { id: string; projectId: string; sceneId: string; title: string; content: string; words: number; createdAt: number }
+
+export interface TimelineEvent { id: string; projectId: string; title: string; description: string; time: string; color: string }
+
+export interface ResearchItem {
+  id: string; projectId: string; parentId: string | null; type: 'folder' | 'note' | 'image' | 'link' | 'file';
+  title: string; content: string; data: string; mime: string; url: string; order: number; createdAt: number;
+}
+
+export interface DayStat { id: string; projectId: string; date: string; words: number }
+
+export interface KV { key: string; value: unknown }
+
+class TinteroDB extends Dexie {
+  projects!: Table<Project, string>;
+  strands!: Table<Strand, string>;
+  characters!: Table<Character, string>;
+  places!: Table<Place, string>;
+  things!: Table<Thing, string>;
+  relations!: Table<Relation, string>;
+  parts!: Table<Part, string>;
+  chapters!: Table<Chapter, string>;
+  scenes!: Table<Scene, string>;
+  snapshots!: Table<Snapshot, string>;
+  events!: Table<TimelineEvent, string>;
+  research!: Table<ResearchItem, string>;
+  stats!: Table<DayStat, string>;
+  kv!: Table<KV, string>;
+
+  constructor() {
+    super('tintero');
+    this.version(1).stores({
+      projects: 'id, updatedAt',
+      strands: 'id, projectId',
+      characters: 'id, projectId',
+      places: 'id, projectId',
+      things: 'id, projectId',
+      relations: 'id, projectId',
+      parts: 'id, projectId',
+      chapters: 'id, projectId',
+      scenes: 'id, projectId, chapterId',
+      snapshots: 'id, projectId, sceneId',
+      events: 'id, projectId',
+      research: 'id, projectId, parentId',
+      stats: 'id, projectId',
+      kv: 'key',
+    });
+  }
+}
+
+export const db = new TinteroDB();
+
+export const PROJECT_TABLES = [
+  'strands', 'characters', 'places', 'things', 'relations', 'parts', 'chapters',
+  'scenes', 'snapshots', 'events', 'research', 'stats',
+] as const;
+export type ProjectTable = (typeof PROJECT_TABLES)[number];
+
+export function touchProject(projectId: string) {
+  return db.projects.update(projectId, { updatedAt: Date.now() });
+}
+
+if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+  navigator.storage.persist().catch(() => {});
+}
