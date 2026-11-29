@@ -22,6 +22,7 @@ import ExportPage from './pages/Export';
 import ProjectSettings from './pages/ProjectSettings';
 import { runAutoBackup } from './lib/backup';
 import { useSettings } from './settings';
+import { PasswordRecovery } from './components/Account';
 
 export default function App() {
   const { s } = useSettings();
@@ -33,6 +34,7 @@ export default function App() {
 
   return (
     <HashRouter>
+      <PasswordRecovery />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/p/:pid" element={<ProjectLayout />}>

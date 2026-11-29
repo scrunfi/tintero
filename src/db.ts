@@ -127,6 +127,9 @@ export interface DayStat { id: string; projectId: string; date: string; words: n
 
 export interface KV { key: string; value: unknown }
 
+/** Cambio local pendiente de subir a la nube. */
+export interface PendingChange { key: string; tbl: string; id: string; ts: number }
+
 class TinteroDB extends Dexie {
   projects!: Table<Project, string>;
   strands!: Table<Strand, string>;
@@ -142,6 +145,7 @@ class TinteroDB extends Dexie {
   research!: Table<ResearchItem, string>;
   stats!: Table<DayStat, string>;
   kv!: Table<KV, string>;
+  pending!: Table<PendingChange, string>;
 
   constructor() {
     super('tintero');
@@ -161,6 +165,7 @@ class TinteroDB extends Dexie {
       stats: 'id, projectId',
       kv: 'key',
     });
+    this.version(2).stores({ pending: 'key' });
   }
 }
 

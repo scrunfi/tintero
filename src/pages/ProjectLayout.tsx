@@ -7,6 +7,7 @@ import { fmtNum } from '../lib/util';
 import AppSettingsModal from '../components/AppSettingsModal';
 import NameGenerator from '../components/NameGenerator';
 import ErrorBoundary from '../components/ErrorBoundary';
+import AccountModal, { SyncBadge } from '../components/Account';
 
 export default function ProjectLayout() {
   const { pid } = useParams();
@@ -19,6 +20,7 @@ export default function ProjectLayout() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [prefs, setPrefs] = useState(false);
   const [names, setNames] = useState(false);
+  const [account, setAccount] = useState(false);
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 900);
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export default function ProjectLayout() {
           <button className="icon-btn" onClick={() => setCollapsed(true)} title="Ocultar panel">⇤</button>
         </div>
         <div className="side-title" title={project.title}>{project.title}</div>
+        <div className="side-sync"><SyncBadge onClick={() => setAccount(true)} /></div>
         <div className="side-words">{fmtNum(total)} palabras{project.wordGoal ? ` de ${fmtNum(project.wordGoal)}` : ''}</div>
         <nav className="side-nav">
           {L('', 'Inicio', '⌂')}
@@ -111,6 +114,7 @@ export default function ProjectLayout() {
       </main>
       {prefs && <AppSettingsModal onClose={() => setPrefs(false)} />}
       {names && <NameGenerator onClose={() => setNames(false)} />}
+      {account && <AccountModal onClose={() => setAccount(false)} />}
     </div>
   );
 }

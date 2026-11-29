@@ -12,9 +12,19 @@ npm run build    # genera la versión estática en dist/
 
 La carpeta `dist/` es un sitio estático: se puede publicar tal cual en Netlify, Vercel, GitHub Pages, Cloudflare Pages o cualquier hosting.
 
-## Datos
+## Publicación
 
-Los proyectos se guardan en el navegador (IndexedDB). Para no perder nada:
+`npm run deploy` compila la app y la publica en la rama `gh-pages` → https://scrunfi.github.io/tintero/
+
+## Sincronización en la nube
+
+Con una cuenta (botón «Sin sincronizar / Sincronizado»), los proyectos se sincronizan con Supabase (proyecto `tintero`) y se pueden abrir en cualquier dispositivo. Todo se guarda en la tabla `records` protegida con RLS: cada usuario solo puede leer y escribir sus propias filas. La app sigue funcionando sin conexión y sube los cambios al volver a estar en línea. Si dos dispositivos editan lo mismo sin conexión, se conserva el último cambio que llega a la nube.
+
+La URL y la clave publicable de Supabase están en `src/lib/sync.ts` (se pueden sobrescribir con `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY`). La clave publicable es pública por diseño.
+
+## Datos locales
+
+Los proyectos también se guardan en el navegador (IndexedDB). Copias adicionales:
 
 - **Preferencias → Copia automática a archivo** (Chrome/Edge): guarda todos los proyectos en un `.json` de tu ordenador cada pocos minutos.
 - **Exportar → Copia del proyecto (.json)** o **Copia de todo** en la pantalla de inicio.

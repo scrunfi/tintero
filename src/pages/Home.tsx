@@ -7,6 +7,7 @@ import { exportAllFile, exportProjectFile, importFile } from '../lib/backup';
 import { fmtDate, fmtNum } from '../lib/util';
 import { Modal } from '../components/ui';
 import AppSettingsModal from '../components/AppSettingsModal';
+import AccountModal, { SyncBadge } from '../components/Account';
 
 export default function Home() {
   const nav = useNavigate();
@@ -18,6 +19,7 @@ export default function Home() {
   }) ?? {};
   const [creating, setCreating] = useState(false);
   const [prefs, setPrefs] = useState(false);
+  const [account, setAccount] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const doImport = async (f: File | undefined) => {
@@ -35,6 +37,7 @@ export default function Home() {
       <header className="home-head">
         <div className="brand"><span className="logo">✒</span> Tintero</div>
         <div className="row">
+          <SyncBadge onClick={() => setAccount(true)} />
           <button className="btn" onClick={() => fileRef.current?.click()}>Importar proyecto</button>
           <button className="btn" onClick={exportAllFile} disabled={!projects.length}>Copia de todo</button>
           <button className="btn" onClick={() => setPrefs(true)}>⚙ Preferencias</button>
@@ -73,6 +76,7 @@ export default function Home() {
       </main>
       {creating && <NewProjectModal onClose={() => setCreating(false)} onCreated={(id) => nav(`/p/${id}`)} />}
       {prefs && <AppSettingsModal onClose={() => setPrefs(false)} />}
+      {account && <AccountModal onClose={() => setAccount(false)} />}
     </div>
   );
 }
