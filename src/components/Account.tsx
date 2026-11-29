@@ -61,7 +61,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title={mode === 'up' ? 'Crear cuenta' : mode === 'reset' ? 'Recuperar contraseña' : 'Iniciar sesión'} onClose={onClose}>
-      <p className="small muted">Con una cuenta, tus proyectos se guardan en la nube y puedes escribir desde cualquier dispositivo. Los proyectos que ya tienes en este navegador se subirán a tu cuenta.</p>
+      <p className="small muted">Inicia sesión para guardar tus proyectos en la nube y escribir desde cualquier dispositivo. Los proyectos que ya tengas en este navegador se subirán a tu cuenta.</p>
       <form onSubmit={(e) => {
         e.preventDefault();
         if (mode === 'in') run(async () => { await signIn(email, pass); onClose(); });
@@ -79,7 +79,6 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
       </form>
       <div className="row wrap" style={{ marginTop: 14 }}>
         {mode !== 'in' && <button className="link small" onClick={() => setMode('in')}>Ya tengo cuenta</button>}
-        {mode !== 'up' && <button className="link small" onClick={() => setMode('up')}>Crear una cuenta nueva</button>}
         {mode !== 'reset' && <button className="link small" onClick={() => setMode('reset')}>He olvidado la contraseña</button>}
       </div>
     </Modal>
