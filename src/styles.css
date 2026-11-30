@@ -490,3 +490,15 @@ html, body, #root, .app { width: 100%; }
 .hm-cell.l3 { background: color-mix(in oklab, var(--accent) 76%, var(--surface)); }
 .hm-cell.l4 { background: var(--accent); }
 .hm-legend { gap: 4px 14px; margin-top: 8px; }
+
+/* Versiones del proyecto */
+.version-row .badge { margin-left: 8px; }
+.muted-badge { background: var(--surface2); color: var(--muted); font-weight: 500; }
+.version-note { margin-top: 4px; color: var(--text); opacity: .85; white-space: pre-wrap; }
+.field.inline { flex-direction: row; align-items: center; gap: 10px; }
+.field.inline > span { white-space: nowrap; }
+.version-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 14px; margin: 6px 0 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: .9rem; }
+.version-status { font-size: .72rem; border-radius: 999px; padding: 2px 9px; min-width: 82px; text-align: center; font-weight: 600; text-transform: capitalize; }
+.version-status.modificada { background: var(--accent-soft); color: var(--accent); }
+.version-status.nueva { background: color-mix(in oklab, #2e9a52 18%, transparent); color: #2e9a52; }
+.version-status.eliminada { background: color-mix(in oklab, var(--danger) 18%, transparent); color: var(--danger); }

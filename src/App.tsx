@@ -21,6 +21,7 @@ import Search from './pages/Search';
 import ExportPage from './pages/Export';
 import ProjectSettings from './pages/ProjectSettings';
 import Trash from './pages/Trash';
+import Versions, { VersionCompare } from './pages/Versions';
 import { purgeOld } from './lib/trash';
 import { runAutoBackup } from './lib/backup';
 import { useSettings } from './settings';
@@ -62,6 +63,8 @@ export default function App() {
           <Route path="exportar" element={<ExportPage />} />
           <Route path="ajustes" element={<ProjectSettings />} />
           <Route path="papelera" element={<Trash />} />
+          <Route path="versiones" element={<Versions />} />
+          <Route path="versiones/:vid" element={<VersionCompare />} />
         </Route>
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

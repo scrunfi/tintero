@@ -112,6 +112,7 @@ export default function ProjectLayout() {
           {L('/buscar', 'Buscar y reemplazar', '⌕')}
           <button className="nav-item" onClick={() => setSprint(true)}><span className="nav-ico">⏱</span>Sprint de escritura</button>
           <button className="nav-item" onClick={() => setNames(true)}><span className="nav-ico">✎</span>Generador de nombres</button>
+          {L('/versiones', 'Versiones', '⎇')}
           {L('/exportar', 'Exportar', '⇪')}
           {L('/ajustes', 'Ajustes del proyecto', '⚙')}
           {L('/papelera', 'Papelera', '🗑')}

@@ -10,6 +10,7 @@ import { POV_MODES, STATUS } from '../lib/constants';
 import { fmtDate, fmtNum, stripHtml, todayStr, uid, wordsOfHtml } from '../lib/util';
 import RichEditor, { listComments, removeComment, updateComment, type CommentInfo } from '../components/RichEditor';
 import RefViewer from '../components/RefViewer';
+import Diff from '../components/Diff';
 import { ChipSelect, EditableTitle, Modal, Progress, PromptModal, TextField } from '../components/ui';
 import { useSettings } from '../settings';
 import { SprintStartModal } from '../components/Sprint';
@@ -370,27 +371,3 @@ function SnapshotView({ snap, current, onClose, onRestore }: { snap: Snapshot; c
   );
 }
 
-/** Comparación palabra a palabra (LCS) entre la instantánea y el texto actual. */
-function Diff({ a, b }: { a: string; b: string }) {
-  const A = a.split(/(\s+)/);
-  const B = b.split(/(\s+)/);
-  if (A.length * B.length > 4_000_000) return <p className="muted">El texto es demasiado largo para compararlo palabra a palabra. Diferencia: {wordsOfHtml(b) - wordsOfHtml(a)} palabras.</p>;
-  const n = A.length, m = B.length;
-  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const out: { t: string; k: 0 | 1 | 2 }[] = [];
-  let i = 0, j = 0;
-  while (i < n && j < m) {
-    if (A[i] === B[j]) { out.push({ t: A[i], k: 0 }); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ t: A[i++], k: 1 });
-    else out.push({ t: B[j++], k: 2 });
-  }
-  while (i < n) out.push({ t: A[i++], k: 1 });
-  while (j < m) out.push({ t: B[j++], k: 2 });
-  return (
-    <div className="diff">
-      <p className="small muted"><del>Tachado</del>: solo en la instantánea · <ins>Subrayado</ins>: añadido en el texto actual</p>
-      {out.map((x, k) => (x.k === 0 ? <span key={k}>{x.t}</span> : x.k === 1 ? <del key={k}>{x.t}</del> : <ins key={k}>{x.t}</ins>))}
-    </div>
-  );
-}

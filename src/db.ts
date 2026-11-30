@@ -120,6 +120,20 @@ export interface Scene {
 
 export interface Snapshot { id: string; projectId: string; sceneId: string; title: string; content: string; words: number; createdAt: number }
 
+/** Versión completa del proyecto (un «hito»): copia del manuscrito y la planificación en un momento dado. */
+export interface Version {
+  id: string;
+  projectId: string;
+  title: string;
+  note: string;
+  createdAt: number;
+  words: number;
+  auto?: boolean;
+  project: Project;
+  /** Filas copiadas, por tabla (ver VERSIONED_TABLES). */
+  tables: Record<string, any[]>;
+}
+
 export interface TimelineEvent { id: string; projectId: string; title: string; description: string; time: string; color: string }
 
 export interface ResearchItem {
@@ -165,6 +179,7 @@ class TinteroDB extends Dexie {
   stats!: Table<DayStat, string>;
   sprints!: Table<Sprint, string>;
   trash!: Table<TrashEntry, string>;
+  versions!: Table<Version, string>;
   kv!: Table<KV, string>;
   pending!: Table<PendingChange, string>;
 
@@ -188,6 +203,7 @@ class TinteroDB extends Dexie {
     });
     this.version(2).stores({ pending: 'key' });
     this.version(3).stores({ sprints: 'id, projectId', trash: 'id, projectId, deletedAt' });
+    this.version(4).stores({ versions: 'id, projectId, createdAt' });
   }
 }
 
@@ -195,7 +211,7 @@ export const db = new TinteroDB();
 
 export const PROJECT_TABLES = [
   'strands', 'characters', 'places', 'things', 'relations', 'parts', 'chapters',
-  'scenes', 'snapshots', 'events', 'research', 'stats', 'sprints',
+  'scenes', 'snapshots', 'events', 'research', 'stats', 'sprints', 'versions',
 ] as const;
 export type ProjectTable = (typeof PROJECT_TABLES)[number];
 

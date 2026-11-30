@@ -2,6 +2,7 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import Dexie from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { db, PROJECT_TABLES } from '../db';
+import { stripHtml, uid as newId } from './util';
 
 /* La clave publicable es pública por diseño: la seguridad la da RLS (cada usuario solo ve sus filas). */
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://zndbyhmhkzianefdulpe.supabase.co';
@@ -60,6 +61,45 @@ for (const t of TABLES) {
   });
 }
 
+/* ---------------------------- Protección ante conflictos ----------------------------
+ * Para cada escena se recuerda la marca de tiempo (data.updatedAt) de la última versión
+ * que este dispositivo bajó o subió: su «base». Si al ir a subir un cambio la nube tiene
+ * una versión distinta de esa base, otro dispositivo la editó entretanto. Antes de
+ * sobrescribirla, su texto se guarda como instantánea de la escena para no perderlo.
+ */
+
+const baseKey = (id: string) => `base:scenes:${id}`;
+
+async function rememberBases(rows: { id: string; upd: number }[]) {
+  if (rows.length) await db.kv.bulkPut(rows.map((r) => ({ key: baseKey(r.id), value: r.upd })));
+}
+
+async function protectConflicts(ids: string[]) {
+  if (!ids.length) return;
+  const bases = await db.kv.bulkGet(ids.map(baseKey));
+  const known = new Map<string, number>();
+  ids.forEach((id, i) => { const v = bases[i]?.value; if (typeof v === 'number') known.set(id, v); });
+  const check = [...known.keys()];
+  for (let i = 0; i < check.length; i += 100) {
+    const chunk = check.slice(i, i + 100);
+    const { data, error } = await supabase.from('records').select('id,upd:data->updatedAt')
+      .eq('tbl', 'scenes').eq('deleted', false).in('id', chunk);
+    if (error || !data) return;
+    const changed = data.filter((r: any) => r.upd != null && Number(r.upd) !== known.get(r.id)).map((r: any) => r.id as string);
+    if (!changed.length) continue;
+    const { data: remote, error: e2 } = await supabase.from('records').select('id,data').eq('tbl', 'scenes').in('id', changed);
+    if (e2 || !remote) return;
+    for (const r of remote as any[]) {
+      const local = await db.scenes.get(r.id);
+      if (!local || !r.data || stripHtml(local.content || '') === stripHtml(r.data.content || '')) continue;
+      await db.snapshots.add({
+        id: newId(), projectId: local.projectId, sceneId: local.id,
+        title: 'Texto de otro dispositivo (conflicto)', content: r.data.content || '', words: r.data.words || 0, createdAt: Date.now(),
+      });
+    }
+  }
+}
+
 /* ------------------------------------ Subida ------------------------------------ */
 
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +115,11 @@ async function push(uid: string): Promise<string[]> {
   const items = await db.pending.toArray();
   const errors: string[] = [];
   if (!items.length) return errors;
+  try {
+    const sceneIds = [];
+    for (const it of items) if (it.tbl === 'scenes' && (await db.scenes.get(it.id))) sceneIds.push(it.id);
+    await protectConflicts(sceneIds);
+  } catch { /* la comprobación nunca debe impedir la subida */ }
   const rows: { item: (typeof items)[number]; row: any; size: number }[] = [];
   for (const item of items) {
     const obj = await (db as any)[item.tbl].get(item.id);
@@ -95,6 +140,7 @@ async function push(uid: string): Promise<string[]> {
   for (const b of batches) {
     const { error } = await supabase.from('records').upsert(b.map((x) => x.row), { onConflict: 'user_id,tbl,id' });
     if (error) { errors.push(error.message); continue; }
+    await rememberBases(b.filter((x) => x.row.tbl === 'scenes' && x.row.data).map((x) => ({ id: x.row.id, upd: x.row.data.updatedAt })));
     for (const { item } of b) {
       const now = await db.pending.get(item.key);
       if (now && now.ts === item.ts) await db.pending.delete(item.key);
@@ -117,6 +163,7 @@ async function pull(uid: string, full: boolean): Promise<Set<string>> {
     if (error) throw error;
     if (!data?.length) break;
     const pendingKeys = new Set((await db.pending.toArray()).map((p) => p.key));
+    const bases: { id: string; upd: number }[] = [];
     await db.transaction('rw', TABLES.map((t) => db[t]), async () => {
       (Dexie.currentTransaction as any).__remote = true;
       for (const r of data) {
@@ -126,9 +173,13 @@ async function pull(uid: string, full: boolean): Promise<Set<string>> {
         if (pendingKeys.has(key)) continue; // el cambio local, aún sin subir, tiene prioridad
         const table: any = db[r.tbl as SyncTable];
         if (r.deleted) await table.delete(r.id);
-        else await table.put(r.data);
+        else {
+          await table.put(r.data);
+          if (r.tbl === 'scenes' && typeof r.data?.updatedAt === 'number') bases.push({ id: r.id, upd: r.data.updatedAt });
+        }
       }
     });
+    await rememberBases(bases);
     since = data[data.length - 1].updated_at;
     if (since > newest) newest = since;
     if (data.length < 150) break;
