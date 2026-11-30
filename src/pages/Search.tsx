@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Scene } from '../db';
 import { useChapters, useCharacters, useParts, usePid, usePlaces, useProject, useScenes, useStrands, useThings } from '../hooks';
@@ -60,7 +60,8 @@ export default function Search() {
   const things = useThings(pid);
   const strands = useStrands(pid);
   const research = useLiveQuery(() => db.research.where('projectId').equals(pid).toArray(), [pid]) ?? [];
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [rep, setRep] = useState('');
   const [cs, setCs] = useState(false);
   const [whole, setWhole] = useState(false);

@@ -502,3 +502,31 @@ html, body, #root, .app { width: 100%; }
 .version-status.modificada { background: var(--accent-soft); color: var(--accent); }
 .version-status.nueva { background: color-mix(in oklab, #2e9a52 18%, transparent); color: #2e9a52; }
 .version-status.eliminada { background: color-mix(in oklab, var(--danger) 18%, transparent); color: var(--danger); }
+
+/* Análisis: diagnóstico, ritmo y evolución */
+.diag { border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 10px; background: var(--surface); padding: 10px 14px; margin: 0 0 12px; }
+.diag.warn { border-left-color: #d08a2c; }
+.diag-head { display: flex; align-items: center; gap: 10px; }
+.diag-ico { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; background: var(--surface2); color: var(--muted); flex: none; }
+.diag.warn .diag-ico { background: color-mix(in oklab, #d08a2c 22%, transparent); color: #b06e15; }
+.diag-hint { margin: 4px 0 0 30px; }
+.diag-list { margin: 8px 0 6px 30px; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; font-size: .92rem; }
+.diag .btn { margin-left: 30px; }
+.diag-ok { padding: 14px 16px; border-radius: 10px; background: color-mix(in oklab, #2e9a52 12%, var(--surface)); border: 1px solid color-mix(in oklab, #2e9a52 35%, transparent); }
+.rhythm, .evo { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.rhythm th, .rhythm td, .evo th, .evo td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.rhythm th.num, .rhythm td.num, .evo th.num, .evo td.num { text-align: right; }
+.rhythm tr.muted td, .evo tr.muted td { color: var(--muted); }
+.rhythm td:nth-child(3), .rhythm td:nth-child(4) { min-width: 170px; }
+.evo th.num { max-width: 140px; white-space: normal; vertical-align: bottom; }
+.minibar { display: flex; align-items: center; gap: 8px; }
+.minibar-track { flex: 1; height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+.minibar-fill { height: 100%; background: var(--accent); border-radius: 5px; }
+.minibar-fill.alt { background: color-mix(in oklab, var(--accent) 45%, var(--muted)); }
+.minibar span { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.evo-d { font-size: .72rem; font-weight: 600; }
+.evo-d.up { color: #2e9a52; }
+.evo-d.down { color: var(--danger); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+@media (max-width: 1000px) { .two-col { grid-template-columns: 1fr; } }
+.rhythm thead th, .evo thead th { background: var(--surface2); font-weight: 600; font-size: .78rem; color: var(--muted); }
