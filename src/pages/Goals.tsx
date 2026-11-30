@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { usePid, useProject, useScenes, useStats } from '../hooks';
-import { fmtDay, fmtNum, todayStr } from '../lib/util';
+import { fmtDate, fmtDay, fmtNum, todayStr } from '../lib/util';
 import { Progress } from '../components/ui';
 
 export default function Goals() {
@@ -94,7 +95,103 @@ export default function Goals() {
         </div>
         <div className="cols-axis"><span>{fmtDay(days[0].date)}</span><span>Hoy</span></div>
         <p className="small muted">Las palabras se cuentan como diferencia neta: si borras texto, el día puede quedar en negativo.</p>
+
+        <h2>Calendario del último año</h2>
+        <Heatmap byDate={byDate} goal={p.dailyGoal} />
+
+        <Sprints pid={pid} />
       </div>
     </div>
+  );
+}
+
+const DOW = ['L', '', 'X', '', 'V', '', 'D'];
+
+function Heatmap({ byDate, goal }: { byDate: Map<string, number>; goal: number }) {
+  // 53 semanas, de lunes a domingo, terminando en la semana actual
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const start = new Date(today);
+  start.setDate(start.getDate() - 52 * 7 - ((today.getDay() + 6) % 7));
+  const cells: { date: string; words: number; future: boolean; d: Date }[] = [];
+  for (const d = new Date(start); cells.length < 53 * 7; d.setDate(d.getDate() + 1)) {
+    const k = todayStr(d);
+    cells.push({ date: k, words: byDate.get(k) ?? 0, future: d > today, d: new Date(d) });
+  }
+  const past = cells.filter((c) => !c.future);
+  const max = Math.max(1, ...past.map((c) => c.words));
+  const ref = goal || max;
+  const level = (w: number) => (w <= 0 ? 0 : w >= ref ? 4 : w >= ref * 0.66 ? 3 : w >= ref * 0.33 ? 2 : 1);
+  const written = past.filter((c) => c.words > 0);
+  let longest = 0, cur = 0;
+  for (const c of past) { if (goal ? c.words >= goal : c.words > 0) { cur++; longest = Math.max(longest, cur); } else cur = 0; }
+  const months: { col: number; name: string }[] = [];
+  for (let col = 0; col < 53; col++) {
+    const d = cells[col * 7].d;
+    const prev = col ? cells[(col - 1) * 7].d : null;
+    if (!prev || prev.getMonth() !== d.getMonth()) months.push({ col, name: d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '') });
+  }
+  const legend = goal
+    ? ['Sin escribir', 'Menos de un tercio del objetivo', 'Hasta dos tercios', 'Casi el objetivo', 'Objetivo cumplido']
+    : ['Sin escribir', 'Poco', 'Algo', 'Bastante', 'Tu mejor nivel'];
+  return (
+    <>
+      <div className="heatmap-wrap">
+        <div className="heatmap" style={{ '--weeks': 53 } as React.CSSProperties}>
+          <div className="hm-months">{months.filter((m, i) => i === 0 || m.col - months[i - 1].col >= 3).map((m) => <span key={m.col} style={{ gridColumn: m.col + 2 }}>{m.name}</span>)}</div>
+          <div className="hm-dow">{DOW.map((d, i) => <span key={i}>{d}</span>)}</div>
+          <div className="hm-grid">
+            {cells.map((c) => (
+              <div key={c.date} className={'hm-cell l' + (c.future ? 'x' : level(c.words))}
+                title={c.future ? '' : `${fmtDay(c.date)}: ${c.words ? fmtNum(c.words) + ' palabras' : 'sin escribir'}`} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="row wrap hm-legend small muted">
+        {legend.map((l, i) => <span key={i} className="row tight"><i className={'hm-cell l' + i} />{l}</span>)}
+      </div>
+      <p className="small muted">{written.length} días con escritura en el último año · racha más larga: {longest} día{longest === 1 ? '' : 's'}{goal ? ' cumpliendo el objetivo' : ''}.</p>
+    </>
+  );
+}
+
+function Sprints({ pid }: { pid: string }) {
+  const sprints = useLiveQuery(() => db.sprints.where('projectId').equals(pid).reverse().sortBy('start'), [pid]) ?? [];
+  if (!sprints.length) return (
+    <>
+      <h2>Sprints de escritura</h2>
+      <p className="hint">Aún no has hecho ningún sprint. Empieza uno con el botón <strong>⏱ Sprint</strong> del editor de escenas o desde el panel lateral.</p>
+    </>
+  );
+  const wpm = (s: { words: number; minutes: number }) => s.words / Math.max(1, s.minutes);
+  const best = sprints.reduce((m, s) => (wpm(s) > wpm(m) ? s : m), sprints[0]);
+  const totalW = sprints.reduce((a, s) => a + Math.max(0, s.words), 0);
+  const totalM = sprints.reduce((a, s) => a + s.minutes, 0);
+  return (
+    <>
+      <h2>Sprints de escritura</h2>
+      <div className="cards">
+        <div className="card stat"><div className="stat-n">{sprints.length}</div><div className="muted">sprints · {fmtNum(totalM)} minutos en total</div></div>
+        <div className="card stat"><div className="stat-n">{fmtNum(Math.round(totalW / Math.max(1, totalM)))}</div><div className="muted">palabras por minuto de media</div></div>
+        <div className="card stat"><div className="stat-n">{fmtNum(Math.round(wpm(best)))}</div><div className="muted">tu mejor ritmo ({fmtNum(best.words)} pal. en {best.minutes} min)</div></div>
+      </div>
+      <div className="table-wrap">
+        <table className="outliner">
+          <thead><tr><th>Fecha</th><th className="num">Minutos</th><th className="num">Palabras</th><th className="num">Pal./min</th><th>Objetivo</th></tr></thead>
+          <tbody>
+            {sprints.slice(0, 20).map((s) => (
+              <tr key={s.id}>
+                <td>{fmtDate(s.start)}</td>
+                <td className="num">{s.minutes}</td>
+                <td className="num">{fmtNum(s.words)}</td>
+                <td className="num">{fmtNum(Math.round(wpm(s)))}</td>
+                <td>{s.goal ? (s.words >= s.goal ? `✓ ${fmtNum(s.goal)}` : `${fmtNum(s.goal)}`) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sprints.length > 20 && <p className="small muted">Se muestran los 20 más recientes.</p>}
+    </>
   );
 }

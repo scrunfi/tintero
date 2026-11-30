@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type ResearchItem } from '../db';
 import { usePid } from '../hooks';
 import { download, readFileAsDataURL, resizeImage, uid } from '../lib/util';
+import { trashResearch } from '../lib/trash';
 import RichEditor from '../components/RichEditor';
 import { EditableTitle, Empty, TextField } from '../components/ui';
 
@@ -36,8 +37,8 @@ export default function Research() {
   const remove = async (it: ResearchItem) => {
     const kids = (id: string): string[] => items.filter((x) => x.parentId === id).flatMap((x) => [x.id, ...kids(x.id)]);
     const ids = [it.id, ...kids(it.id)];
-    if (!confirm(ids.length > 1 ? `¿Eliminar «${it.title}» y sus ${ids.length - 1} elementos?` : `¿Eliminar «${it.title}»?`)) return;
-    await db.research.bulkDelete(ids);
+    if (!confirm(ids.length > 1 ? `¿Mover «${it.title}» y sus ${ids.length - 1} elementos a la papelera?` : `¿Mover «${it.title}» a la papelera?`)) return;
+    await trashResearch(ids);
     setSel(null);
   };
 

@@ -9,6 +9,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import Focus from '@tiptap/extension-focus';
 import { debounce, uid, countWords } from '../lib/util';
 import { PromptModal } from './ui';
+import { StyleCheck, refreshStyleCheck, type StyleOptions } from './styleCheck';
 
 /** Marca de comentario en línea (como las anotaciones de Scrivener). */
 export const CommentMark = Mark.create({
@@ -94,9 +95,12 @@ interface Props {
   readOnly?: boolean;
   extraTools?: React.ReactNode;
   autofocus?: boolean;
+  styleCheck?: StyleOptions;
 }
 
-export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí…', toolbar = 'basic', spellcheck = true, className = '', typewriter, paragraphFocus, onEditor, onWords, onChangeTick, readOnly, extraTools, autofocus }: Props) {
+export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí…', toolbar = 'basic', spellcheck = true, className = '', typewriter, paragraphFocus, onEditor, onWords, onChangeTick, readOnly, extraTools, autofocus, styleCheck }: Props) {
+  const styleRef = useRef(styleCheck);
+  styleRef.current = styleCheck;
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
   const wordsRef = useRef(onWords);
@@ -119,6 +123,7 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
       Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
       CommentMark,
       SpanishTypography,
+      StyleCheck.configure({ get: () => styleRef.current ?? { enabled: false, adverbs: false, weak: false, repeats: false, long: false } }),
     ],
     content: value || '',
     editable: !readOnly,
@@ -149,6 +154,9 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
   useEffect(() => {
     editor?.view.dom.setAttribute('spellcheck', spellcheck ? 'true' : 'false');
   }, [spellcheck, editor]);
+
+  const styleKey = JSON.stringify(styleCheck ?? null);
+  useEffect(() => { if (editor && !editor.isDestroyed) { refreshStyleCheck(editor); tickRef.current?.(); } }, [styleKey, editor]);
 
   useEffect(() => () => saver.flush(), [saver]);
 

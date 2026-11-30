@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { usePid } from '../hooks';
-import { removeReferences } from '../lib/data';
+import { trashElement } from '../lib/trash';
 import RichEditor from '../components/RichEditor';
 import { EditableTitle, ImageGallery, TextField } from '../components/ui';
 import { ScenesOf } from './CharacterDetail';
@@ -26,9 +26,8 @@ export default function ElementDetail({ kind }: { kind: 'places' | 'things' }) {
         <div className="row">
           <EditableTitle value={el.name} onSave={(name) => up({ name })} className="h1 grow" />
           <button className="btn danger" onClick={async () => {
-            if (!confirm(`¿Eliminar «${el.name}»?`)) return;
-            await removeReferences(pid, field, el.id);
-            await table.delete(el.id);
+            if (!confirm(`¿Mover «${el.name}» a la papelera?`)) return;
+            await trashElement(kind, el.id);
             nav(`/p/${pid}/${route}`);
           }}>Eliminar</button>
         </div>

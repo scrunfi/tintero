@@ -5,6 +5,7 @@ import { useChapters, useParts, usePid, useScenes } from '../hooks';
 import { addChapter, nextOrder, reorder } from '../lib/data';
 import { STATUS } from '../lib/constants';
 import { fmtNum, stripHtml, uid } from '../lib/util';
+import { trashPart } from '../lib/trash';
 import { EditableTitle, Empty, PromptModal, useDragList } from '../components/ui';
 
 export default function Chapters() {
@@ -39,9 +40,8 @@ export default function Chapters() {
                   <EditableTitle value={g.title} onSave={(title) => db.parts.update(g.id!, { title })} className="h2 grow" />
                   <button className="btn small" onClick={() => setAddingCh(g.id)}>＋ Capítulo</button>
                   <button className="btn small danger" onClick={async () => {
-                    if (!confirm(`¿Eliminar la parte «${g.title}»? Sus capítulos no se borrarán.`)) return;
-                    for (const c of list) await db.chapters.update(c.id, { partId: null });
-                    await db.parts.delete(g.id!);
+                    if (!confirm(`¿Mover la parte «${g.title}» a la papelera? Sus capítulos no se borrarán.`)) return;
+                    await trashPart(g.id!);
                   }}>Eliminar parte</button>
                 </div>
               )}

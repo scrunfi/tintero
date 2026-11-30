@@ -38,6 +38,8 @@ export interface Project {
   relationLayout: Record<string, { x: number; y: number }>;
   compile: CompileSettings;
   cover?: string;
+  /** Si está en la papelera: cuándo se borró. */
+  deletedAt?: number;
 }
 
 export interface Strand { id: string; projectId: string; name: string; description: string; color: string; order: number }
@@ -109,6 +111,8 @@ export interface Scene {
   keywords: string[];
   wordTarget: number;
   words: number;
+  /** Tensión dramática de 1 a 10 (0 o ausente: sin valorar). */
+  tension?: number;
   include: boolean;
   createdAt: number;
   updatedAt: number;
@@ -124,6 +128,21 @@ export interface ResearchItem {
 }
 
 export interface DayStat { id: string; projectId: string; date: string; words: number }
+
+export interface Sprint { id: string; projectId: string; start: number; minutes: number; goal: number; words: number }
+
+/** Elemento borrado que se puede recuperar durante un tiempo. */
+export interface TrashEntry {
+  id: string;
+  projectId: string;
+  kind: 'chapter' | 'scene' | 'character' | 'place' | 'thing' | 'strand' | 'part' | 'event' | 'relation' | 'research';
+  title: string;
+  deletedAt: number;
+  /** Filas guardadas, por tabla. */
+  rows: Record<string, any[]>;
+  /** Referencias que había en otras filas (escenas, capítulos) para restaurarlas. */
+  refs?: { table: 'scenes' | 'chapters'; id: string; field: string }[];
+}
 
 export interface KV { key: string; value: unknown }
 
@@ -144,6 +163,8 @@ class TinteroDB extends Dexie {
   events!: Table<TimelineEvent, string>;
   research!: Table<ResearchItem, string>;
   stats!: Table<DayStat, string>;
+  sprints!: Table<Sprint, string>;
+  trash!: Table<TrashEntry, string>;
   kv!: Table<KV, string>;
   pending!: Table<PendingChange, string>;
 
@@ -166,6 +187,7 @@ class TinteroDB extends Dexie {
       kv: 'key',
     });
     this.version(2).stores({ pending: 'key' });
+    this.version(3).stores({ sprints: 'id, projectId', trash: 'id, projectId, deletedAt' });
   }
 }
 
@@ -173,7 +195,7 @@ export const db = new TinteroDB();
 
 export const PROJECT_TABLES = [
   'strands', 'characters', 'places', 'things', 'relations', 'parts', 'chapters',
-  'scenes', 'snapshots', 'events', 'research', 'stats',
+  'scenes', 'snapshots', 'events', 'research', 'stats', 'sprints',
 ] as const;
 export type ProjectTable = (typeof PROJECT_TABLES)[number];
 

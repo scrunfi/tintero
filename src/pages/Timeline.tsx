@@ -6,6 +6,7 @@ import { useChapters, useCharacters, useParts, usePid, usePlaces, useScenes, use
 import { sortManuscript } from '../lib/data';
 import { PALETTE, STATUS } from '../lib/constants';
 import { uid } from '../lib/util';
+import { trashEvent } from '../lib/trash';
 import { ColorPicker, Modal } from '../components/ui';
 
 const fmt = (t: string) => {
@@ -109,7 +110,7 @@ function EventModal({ ev, onClose }: { ev: TimelineEvent; onClose: () => void })
   };
   return (
     <Modal title={ev.id ? 'Editar acontecimiento' : 'Nuevo acontecimiento'} onClose={onClose}
-      footer={<>{ev.id && <button className="btn danger" onClick={async () => { await db.events.delete(ev.id); onClose(); }}>Eliminar</button>}<span className="grow" /><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={save}>Guardar</button></>}>
+      footer={<>{ev.id && <button className="btn danger" onClick={async () => { await trashEvent(ev.id); onClose(); }}>Eliminar</button>}<span className="grow" /><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={save}>Guardar</button></>}>
       <label className="field"><span>Título</span><input autoFocus value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} /></label>
       <label className="field"><span>Fecha y hora</span><input type="datetime-local" value={v.time} onChange={(e) => setV({ ...v, time: e.target.value })} /></label>
       <label className="field"><span>Descripción</span><textarea rows={3} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} /></label>

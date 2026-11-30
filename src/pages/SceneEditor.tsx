@@ -4,13 +4,17 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Editor } from '@tiptap/react';
 import { db, type Project, type Scene, type Snapshot } from '../db';
 import { useChapters, useCharacters, useParts, usePid, usePlaces, useProject, useScenes, useStats, useStrands, useThings } from '../hooks';
-import { saveSceneContent, sortManuscript, deleteScene } from '../lib/data';
+import { saveSceneContent, sortManuscript } from '../lib/data';
+import { trashScene } from '../lib/trash';
 import { POV_MODES, STATUS } from '../lib/constants';
 import { fmtDate, fmtNum, stripHtml, todayStr, uid, wordsOfHtml } from '../lib/util';
 import RichEditor, { listComments, removeComment, updateComment, type CommentInfo } from '../components/RichEditor';
 import RefViewer from '../components/RefViewer';
 import { ChipSelect, EditableTitle, Modal, Progress, PromptModal, TextField } from '../components/ui';
 import { useSettings } from '../settings';
+import { SprintStartModal } from '../components/Sprint';
+import { styleCounts, LONG_SENTENCE, REPEAT_WINDOW } from '../components/styleCheck';
+import { readBlocks, stopReading, ttsSupported } from '../lib/tts';
 
 type Panel = '' | 'detalles' | 'comentarios' | 'instantaneas' | 'referencia' | 'notas';
 
@@ -30,10 +34,43 @@ export default function SceneEditor() {
   const [words, setWords] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [comments, setComments] = useState<CommentInfo[]>([]);
+  const [sprintOpen, setSprintOpen] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [, setStyleTick] = useState(0);
+  const readEl = useRef<HTMLElement | null>(null);
   const startWords = useRef<number | null>(null);
   const lastAuto = useRef(Date.now());
 
   useEffect(() => { startWords.current = null; lastAuto.current = Date.now(); }, [sid]);
+
+  // Lectura en voz alta: se detiene al cambiar de escena o salir.
+  const clearReadMark = () => { readEl.current?.classList.remove('tts-reading'); readEl.current = null; };
+  const stopRead = () => { stopReading(); clearReadMark(); setReading(false); };
+  useEffect(() => stopRead, [sid]);
+  const startRead = () => {
+    if (!editor) return;
+    const blocks: { text: string; pos: number }[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isTextblock) { blocks.push({ text: node.textContent, pos }); return false; }
+      return true;
+    });
+    if (!blocks.some((b) => b.text.trim())) return;
+    // Empezar en el párrafo del cursor si no está al principio ni al final
+    const { from } = editor.state.selection;
+    let start = blocks.findIndex((b, i) => from >= b.pos && (i === blocks.length - 1 || from < blocks[i + 1].pos));
+    if (start < 0 || from >= editor.state.doc.content.size - 2) start = 0;
+    setReading(true);
+    readBlocks(blocks.map((b) => b.text), start, {
+      voice: st.ttsVoice, rate: st.ttsRate,
+      onBlock: (i) => {
+        clearReadMark();
+        const el = editor.view.nodeDOM(blocks[i].pos) as HTMLElement | null;
+        if (el?.classList) { el.classList.add('tts-reading'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); readEl.current = el; }
+      },
+      onEnd: () => { clearReadMark(); setReading(false); },
+    });
+  };
+  const styleOpts = { enabled: st.styleCheck, adverbs: st.styleAdverbs, weak: st.styleWeak, repeats: st.styleRepeats, long: st.styleLong };
   useEffect(() => { if (scene && startWords.current === null) startWords.current = scene.words; }, [scene]);
   useEffect(() => { try { localStorage.setItem('tintero.panel', panel); } catch { /* */ } }, [panel]);
 
@@ -77,6 +114,7 @@ export default function SceneEditor() {
 
   const onTick = () => {
     if (editor) setComments(listComments(editor));
+    if (st.styleCheck) setStyleTick((n) => n + 1);
     if (st.autoSnapshotMinutes && Date.now() - lastAuto.current > st.autoSnapshotMinutes * 60000) {
       lastAuto.current = Date.now();
       db.scenes.get(scene.id).then((cur) => cur && db.snapshots.add({ id: uid(), projectId: pid, sceneId: scene.id, title: 'Automática', content: cur.content, words: cur.words, createdAt: Date.now() }));
@@ -95,6 +133,7 @@ export default function SceneEditor() {
       spellcheck={st.spellcheck}
       typewriter={st.typewriter}
       paragraphFocus={st.paragraphFocus}
+      styleCheck={styleOpts}
       onSave={(html) => saveSceneContent(scene, html)}
       onWords={setWords}
       onEditor={(e) => { setEditor(e); setComments(listComments(e)); }}
@@ -109,6 +148,7 @@ export default function SceneEditor() {
         <div className="focus-top">
           <span>{scene.title}</span>
           <span className="grow" />
+          <button className="btn small" onClick={() => setSprintOpen(true)}>⏱ Sprint</button>
           <label className="check small"><input type="checkbox" checked={st.typewriter} onChange={(e) => set({ typewriter: e.target.checked })} /> Máquina de escribir</label>
           <label className="check small"><input type="checkbox" checked={st.paragraphFocus} onChange={(e) => set({ paragraphFocus: e.target.checked })} /> Foco en párrafo</label>
           <label className="check small"><input type="checkbox" checked={st.fullWidth} onChange={(e) => set({ fullWidth: e.target.checked })} /> Todo el ancho</label>
@@ -120,6 +160,7 @@ export default function SceneEditor() {
           <button className="btn small" onClick={() => setFocus(false)}>Salir (Esc)</button>
         </div>
         <div className="focus-scroll scroll-y">{editorEl}</div>
+        {sprintOpen && <SprintStartModal pid={pid} onClose={() => setSprintOpen(false)} />}
         <div className="focus-bottom">
           {fmtNum(words)} palabras{scene.wordTarget ? ` / ${fmtNum(scene.wordTarget)}` : ''} · sesión {session >= 0 ? '+' : ''}{fmtNum(session)} · hoy {fmtNum(today)}{p.dailyGoal ? ` / ${fmtNum(p.dailyGoal)}` : ''}
           {p.dailyGoal > 0 && <Progress value={today} max={p.dailyGoal} />}
@@ -150,15 +191,21 @@ export default function SceneEditor() {
         </div>
         <button className="btn" title="Escena anterior" disabled={!prev} onClick={() => prev && nav(`/p/${pid}/escena/${prev.id}`)}>‹</button>
         <button className="btn" title="Escena siguiente" disabled={!next} onClick={() => next && nav(`/p/${pid}/escena/${next.id}`)}>›</button>
+        <button className="btn" title="Sprint de escritura: escribe durante un tiempo fijo" onClick={() => setSprintOpen(true)}>⏱ Sprint</button>
+        {ttsSupported() && (reading
+          ? <button className="btn on" title="Detener la lectura" onClick={stopRead}>■ Detener</button>
+          : <button className="btn" title="Leer en voz alta desde el párrafo del cursor" onClick={startRead}>🔊 Leer</button>)}
+        <button className={'btn' + (st.styleCheck ? ' on' : '')} title="Revisión de estilo: marca adverbios, muletillas, repeticiones y frases largas" onClick={() => set({ styleCheck: !st.styleCheck })}>Aa Estilo</button>
         <button className="btn primary" title="Modo concentración (Ctrl+Mayús+E)" onClick={() => setFocus(true)}>⛶ Concentración</button>
       </div>
+      {st.styleCheck && <StyleLegendInner editor={editor} />}
       <div className="scene-body">
         <div className="editor-scroll scroll-y" style={pageStyle}>{editorEl}</div>
         {panel && (
           <aside className="inspector scroll-y">
             {panel === 'detalles' && <Details scene={scene} pid={pid} p={p} up={up} onDelete={async () => {
-              if (!confirm('¿Eliminar esta escena y sus instantáneas?')) return;
-              await deleteScene(scene.id);
+              if (!confirm('¿Mover esta escena a la papelera?')) return;
+              await trashScene(scene.id);
               nav(`/p/${pid}/capitulos/${scene.chapterId}`);
             }} />}
             {panel === 'notas' && <>
@@ -170,6 +217,7 @@ export default function SceneEditor() {
             {panel === 'referencia' && <RefViewer pid={pid} exclude={scene.id} />}
           </aside>
         )}
+        {sprintOpen && <SprintStartModal pid={pid} onClose={() => setSprintOpen(false)} />}
         <div className="inspector-tabs">
           {tab('detalles', 'Detalles')}
           {tab('notas', 'Notas')}
@@ -178,6 +226,23 @@ export default function SceneEditor() {
           {tab('referencia', 'Referencia')}
         </div>
       </div>
+    </div>
+  );
+}
+
+function StyleLegendInner({ editor }: { editor: Editor | null }) {
+  const { s, set } = useSettings();
+  const c = styleCounts(editor);
+  const item = (k: 'styleAdverbs' | 'styleWeak' | 'styleRepeats' | 'styleLong', cls: string, label: string, n: number, title: string) => (
+    <label className="check small" title={title}><input type="checkbox" checked={s[k]} onChange={(e) => set({ [k]: e.target.checked })} /> <span className={cls}>{label}</span> <span className="muted">{s[k] ? n : ''}</span></label>
+  );
+  return (
+    <div className="style-legend">
+      {item('styleAdverbs', 'st-adv', 'Adverbios en -mente', c.adverbs, 'Muchos adverbios en -mente suelen indicar verbos débiles')}
+      {item('styleWeak', 'st-weak', 'Palabras débiles', c.weak, 'Muletillas y palabras poco precisas: muy, algo, de repente, empezó a, parecía…')}
+      {item('styleRepeats', 'st-rep', 'Repeticiones', c.repeats, `La misma palabra a menos de ${REPEAT_WINDOW} palabras de distancia`)}
+      {item('styleLong', 'st-long', 'Frases largas', c.long, `Frases de más de ${LONG_SENTENCE} palabras`)}
+      <span className="small muted">Pasa el ratón por encima de lo marcado para ver por qué.</span>
     </div>
   );
 }
@@ -223,6 +288,13 @@ function Details({ scene, pid, p, up, onDelete }: { scene: Scene; pid: string; p
           }} />
           <datalist id="kw-list">{allKw.map((k) => <option key={k} value={k} />)}</datalist>
         </div>
+      </div>
+      <div className="field"><span>Tensión dramática: {scene.tension ? `${scene.tension}/10` : 'sin valorar'}</span>
+        <div className="row tight">
+          <input type="range" className="grow" min={0} max={10} step={1} value={scene.tension || 0} onChange={(e) => up({ tension: +e.target.value })} aria-label="Tensión dramática de 0 a 10" />
+          {!!scene.tension && <button className="link small" onClick={() => up({ tension: 0 })}>Quitar</button>}
+        </div>
+        <span className="small muted">Se dibuja en Análisis → Tensión para ver el ritmo de la novela.</span>
       </div>
       <label className="field"><span>Objetivo de palabras de la escena</span><input type="number" min={0} step={100} value={scene.wordTarget || ''} onChange={(e) => up({ wordTarget: +e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={scene.include} onChange={(e) => up({ include: e.target.checked })} /> Incluir al exportar el manuscrito</label>

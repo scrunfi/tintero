@@ -1,5 +1,6 @@
 import { db, touchProject, PROJECT_TABLES, type Project, type Scene, type Chapter, type Character, type Place, type Thing } from '../db';
 import { DEFAULT_COMPILE, DEFAULT_LABELS } from './constants';
+import { TEMPLATES } from './templates';
 import { uid, todayStr, wordsOfHtml } from './util';
 
 export function newProject(p: Partial<Project>): Project {
@@ -13,11 +14,32 @@ export function newProject(p: Partial<Project>): Project {
   };
 }
 
-export async function createProject(p: Partial<Project>, withSample = false) {
+export async function createProject(p: Partial<Project>, templateId = 'vacio') {
   const project = newProject(p);
   await db.projects.add(project);
-  const ch = await addChapter(project.id, 'Capítulo 1');
-  await addScene(project.id, ch.id, 'Escena 1');
+  const tpl = TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl || !tpl.parts.length) {
+    const ch = await addChapter(project.id, 'Capítulo 1');
+    await addScene(project.id, ch.id, 'Escena 1');
+    return project;
+  }
+  // Cada punto de la estructura es un capítulo con una escena; la guía va al motivo del capítulo y a la sinopsis.
+  const usesParts = tpl.parts.length > 1;
+  let chOrder = 0;
+  for (const [pi, part] of tpl.parts.entries()) {
+    let partId: string | null = null;
+    if (usesParts) {
+      partId = uid();
+      await db.parts.add({ id: partId, projectId: project.id, title: part.title, order: pi });
+    }
+    for (const beat of part.beats) {
+      const ch: Chapter = { id: uid(), projectId: project.id, partId, title: beat.title, reason: beat.guide, notes: '', order: chOrder++, createdAt: Date.now() };
+      await db.chapters.add(ch);
+      const sc = blankScene(project.id, ch.id, beat.title, 0);
+      sc.synopsis = beat.guide;
+      await db.scenes.add(sc);
+    }
+  }
   return project;
 }
 

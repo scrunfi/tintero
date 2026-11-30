@@ -3,11 +3,13 @@ import { NavLink, Outlet, useNavigate, useParams, Link, useLocation } from 'reac
 import { useChapters, useParts, useProject, useScenes } from '../hooks';
 import { addScene, sortManuscript } from '../lib/data';
 import { STATUS } from '../lib/constants';
+import { restoreProject } from '../lib/trash';
 import { fmtNum } from '../lib/util';
 import AppSettingsModal from '../components/AppSettingsModal';
 import NameGenerator from '../components/NameGenerator';
 import ErrorBoundary from '../components/ErrorBoundary';
 import AccountModal, { SyncBadge } from '../components/Account';
+import { SprintStartModal, SprintWidget } from '../components/Sprint';
 
 export default function ProjectLayout() {
   const { pid } = useParams();
@@ -21,6 +23,7 @@ export default function ProjectLayout() {
   const [prefs, setPrefs] = useState(false);
   const [names, setNames] = useState(false);
   const [account, setAccount] = useState(false);
+  const [sprint, setSprint] = useState(false);
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 900);
 
   useEffect(() => {
@@ -37,6 +40,12 @@ export default function ProjectLayout() {
 
   if (project === undefined) return <div className="loading">Cargando…</div>;
   if (project === null) return <div className="loading">Proyecto no encontrado. <Link to="/">Volver</Link></div>;
+  if (project.deletedAt) return (
+    <div className="loading">
+      <p>«{project.title}» está en la papelera.</p>
+      <div className="row"><Link to="/" className="btn">Volver</Link><button className="btn primary" onClick={() => restoreProject(project.id)}>Restaurar proyecto</button></div>
+    </div>
+  );
 
   const total = scenes.reduce((a, s) => a + (s.words || 0), 0);
   const ms = sortManuscript(parts, chapters, scenes);
@@ -101,9 +110,11 @@ export default function ProjectLayout() {
           {L('/investigacion', 'Investigación y notas', '🗂')}
           <div className="nav-group">Herramientas</div>
           {L('/buscar', 'Buscar y reemplazar', '⌕')}
+          <button className="nav-item" onClick={() => setSprint(true)}><span className="nav-ico">⏱</span>Sprint de escritura</button>
           <button className="nav-item" onClick={() => setNames(true)}><span className="nav-ico">✎</span>Generador de nombres</button>
           {L('/exportar', 'Exportar', '⇪')}
           {L('/ajustes', 'Ajustes del proyecto', '⚙')}
+          {L('/papelera', 'Papelera', '🗑')}
           <button className="nav-item" onClick={() => setPrefs(true)}><span className="nav-ico">◐</span>Preferencias</button>
         </nav>
       </aside>
@@ -115,6 +126,8 @@ export default function ProjectLayout() {
       {prefs && <AppSettingsModal onClose={() => setPrefs(false)} />}
       {names && <NameGenerator onClose={() => setNames(false)} />}
       {account && <AccountModal onClose={() => setAccount(false)} />}
+      {sprint && <SprintStartModal pid={pid!} onClose={() => setSprint(false)} />}
+      <SprintWidget pid={pid!} />
     </div>
   );
 }

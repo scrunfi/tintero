@@ -4,6 +4,7 @@ import { EDITOR_FONTS, useSettings, type AppSettings } from '../settings';
 import { chooseAutoBackupFile, clearAutoBackup, exportAllFile, fsSupported, runAutoBackup } from '../lib/backup';
 import { fmtDate } from '../lib/util';
 import { Modal } from './ui';
+import { previewVoice, spanishVoices, stopReading, ttsSupported, useVoices } from '../lib/tts';
 
 const THEMES: { id: AppSettings['theme']; name: string }[] = [
   { id: 'claro', name: 'Claro' }, { id: 'sepia', name: 'Sepia' }, { id: 'oscuro', name: 'Oscuro' }, { id: 'noche', name: 'Noche (alto contraste)' },
@@ -36,6 +37,7 @@ export default function AppSettingsModal({ onClose }: { onClose: () => void }) {
           <label className="check"><input type="checkbox" checked={s.paragraphFocus} onChange={(e) => set({ paragraphFocus: e.target.checked })} /> Resaltar solo el párrafo actual</label>
         </section>
         <section>
+          {ttsSupported() && <VoiceSettings />}
           <h4>Instantáneas automáticas</h4>
           <label className="field"><span>Crear una instantánea de la escena cada</span>
             <select value={s.autoSnapshotMinutes} onChange={(e) => set({ autoSnapshotMinutes: +e.target.value })}>
@@ -70,5 +72,30 @@ export default function AppSettingsModal({ onClose }: { onClose: () => void }) {
         </section>
       </div>
     </Modal>
+  );
+}
+
+function VoiceSettings() {
+  const { s, set } = useSettings();
+  const voices = useVoices();
+  const es = spanishVoices(voices);
+  const others = voices.filter((v) => !es.includes(v));
+  return (
+    <>
+      <h4>Leer en voz alta</h4>
+      <label className="field"><span>Voz</span>
+        <select value={s.ttsVoice} onChange={(e) => set({ ttsVoice: e.target.value })}>
+          <option value="">Automática (la mejor voz en español)</option>
+          {es.length > 0 && <optgroup label="Español">{es.map((v) => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}</optgroup>}
+          {others.length > 0 && <optgroup label="Otros idiomas">{others.map((v) => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}</optgroup>}
+        </select>
+      </label>
+      {voices.length > 0 && es.length === 0 && <p className="small muted">Tu sistema no tiene voces en español. En Windows puedes añadirlas en Configuración → Hora e idioma → Voz.</p>}
+      <label className="field"><span>Velocidad: {s.ttsRate.toFixed(1)}×</span><input type="range" min={0.6} max={1.8} step={0.1} value={s.ttsRate} onChange={(e) => set({ ttsRate: +e.target.value })} /></label>
+      <div className="row tight">
+        <button className="btn small" onClick={() => previewVoice(s.ttsVoice, s.ttsRate)}>▶ Probar</button>
+        <button className="btn small" onClick={stopReading}>■ Parar</button>
+      </div>
+    </>
   );
 }

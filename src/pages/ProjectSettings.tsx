@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { db, type Label } from '../db';
 import { usePid, useProject } from '../hooks';
 import { CHARACTER_SECTIONS, PALETTE } from '../lib/constants';
-import { deleteProject } from '../lib/data';
+import { trashProject } from '../lib/trash';
 import { bundleProject, exportProjectFile, importBundle } from '../lib/backup';
 import { uid } from '../lib/util';
 import { ColorPicker, TextField } from '../components/ui';
@@ -74,7 +74,7 @@ export default function ProjectSettings() {
           <div className="row wrap">
             <button className="btn" onClick={() => exportProjectFile(pid)}>⬇ Descargar copia del proyecto</button>
             <button className="btn" onClick={async () => { const b = await bundleProject(pid); b.project.title += ' (copia)'; const id = await importBundle(b, true); nav(`/p/${id}`); }}>Duplicar proyecto</button>
-            <button className="btn danger" onClick={async () => { if (prompt(`Escribe el título del proyecto para eliminarlo definitivamente:\n\n${p.title}`) === p.title) { await deleteProject(pid); nav('/'); } }}>Eliminar proyecto</button>
+            <button className="btn danger" onClick={async () => { if (confirm(`¿Mover «${p.title}» a la papelera? Podrás recuperarlo desde la pantalla de inicio durante 30 días.`)) { await trashProject(pid); nav('/'); } }}>Eliminar proyecto</button>
           </div>
         </section>
       </div>

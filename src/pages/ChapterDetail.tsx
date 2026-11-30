@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Scene } from '../db';
 import { useChapters, useCharacters, usePid, useProject, useScenes } from '../hooks';
-import { addScene, blankScene, deleteChapter, deleteScene, reorder } from '../lib/data';
+import { addScene, blankScene, reorder } from '../lib/data';
+import { trashChapter, trashScene } from '../lib/trash';
 import { STATUS } from '../lib/constants';
 import { fmtNum, uid } from '../lib/util';
 import RichEditor from '../components/RichEditor';
@@ -44,7 +45,7 @@ export default function ChapterDetail() {
         const v = e.target.value;
         e.target.value = '';
         if (v === 'dup') duplicate(s);
-        else if (v === 'del') { if (confirm(`¿Eliminar la escena «${s.title}» y sus instantáneas?`)) deleteScene(s.id); }
+        else if (v === 'del') { if (confirm(`¿Mover la escena «${s.title}» a la papelera?`)) trashScene(s.id); }
         else if (v.startsWith('mv:')) move(s, v.slice(3));
       }}>
         <option value="">⋯</option>
@@ -63,7 +64,7 @@ export default function ChapterDetail() {
           <EditableTitle value={ch.title} onSave={(title) => db.chapters.update(ch.id, { title })} className="h1 grow" />
           <span className="muted small">{scenes.length} escenas · {fmtNum(words)} palabras</span>
           <Link className="btn" to={`/p/${pid}/manuscrito?cap=${ch.id}`}>📖 Leer capítulo</Link>
-          <button className="btn danger" onClick={async () => { if (confirm(`¿Eliminar el capítulo «${ch.title}» y todas sus escenas?`)) { await deleteChapter(ch.id); nav(`/p/${pid}/capitulos`); } }}>Eliminar</button>
+          <button className="btn danger" onClick={async () => { if (confirm(`¿Mover el capítulo «${ch.title}» y todas sus escenas a la papelera?`)) { await trashChapter(ch.id); nav(`/p/${pid}/capitulos`); } }}>Eliminar</button>
         </div>
         <div className="tabs">
           <button className={tab === 'escenas' ? 'on' : ''} onClick={() => setTab('escenas')}>Escenas</button>

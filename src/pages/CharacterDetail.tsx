@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Character, type SectionData } from '../db';
 import { useChapters, usePid, useProject, useScenes } from '../hooks';
 import { CHARACTER_SECTIONS, PALETTE, STATUS } from '../lib/constants';
-import { removeReferences } from '../lib/data';
+import { trashCharacter } from '../lib/trash';
 import RichEditor from '../components/RichEditor';
 import { ColorPicker, EditableTitle, ImageGallery, TextField } from '../components/ui';
 
@@ -34,9 +34,8 @@ export default function CharacterDetail() {
           </div>
           <button className="btn" onClick={() => up({ kind: c.kind === 'main' ? 'secondary' : 'main' })}>Convertir en {c.kind === 'main' ? 'secundario' : 'principal'}</button>
           <button className="btn danger" onClick={async () => {
-            if (!confirm(`¿Eliminar a «${c.name}»? Se quitará de todas las escenas y relaciones.`)) return;
-            await removeReferences(pid, 'characterIds', c.id);
-            await db.characters.delete(c.id);
+            if (!confirm(`¿Mover a «${c.name}» a la papelera? Se quitará de las escenas y relaciones (se recupera todo al restaurarlo).`)) return;
+            await trashCharacter(c.id);
             nav(`/p/${pid}/personajes`);
           }}>Eliminar</button>
         </div>

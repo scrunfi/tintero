@@ -20,12 +20,15 @@ import Research from './pages/Research';
 import Search from './pages/Search';
 import ExportPage from './pages/Export';
 import ProjectSettings from './pages/ProjectSettings';
+import Trash from './pages/Trash';
+import { purgeOld } from './lib/trash';
 import { runAutoBackup } from './lib/backup';
 import { useSettings } from './settings';
 import { PasswordRecovery } from './components/Account';
 
 export default function App() {
   const { s } = useSettings();
+  useEffect(() => { purgeOld().catch(() => {}); }, []);
   useEffect(() => {
     if (!s.autoBackupMinutes) return;
     const t = setInterval(() => runAutoBackup(false), s.autoBackupMinutes * 60000);
@@ -58,6 +61,7 @@ export default function App() {
           <Route path="buscar" element={<Search />} />
           <Route path="exportar" element={<ExportPage />} />
           <Route path="ajustes" element={<ProjectSettings />} />
+          <Route path="papelera" element={<Trash />} />
         </Route>
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

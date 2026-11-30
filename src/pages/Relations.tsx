@@ -6,6 +6,7 @@ import { db, type Relation } from '../db';
 import { useCharacters, usePid, useProject } from '../hooks';
 import { PALETTE } from '../lib/constants';
 import { uid } from '../lib/util';
+import { trashRelation } from '../lib/trash';
 import { ColorPicker, Modal } from '../components/ui';
 import { useSettings } from '../settings';
 
@@ -91,7 +92,7 @@ function EditRelation({ r, names, onClose }: { r: Relation; names: Record<string
   const save = async () => { await db.relations.put(v); onClose(); };
   return (
     <Modal title={`${names[r.source]} — ${names[r.target]}`} onClose={save}
-      footer={<><button className="btn danger" onClick={async () => { await db.relations.delete(r.id); onClose(); }}>Eliminar relación</button><span className="grow" /><button className="btn primary" onClick={save}>Guardar</button></>}>
+      footer={<><button className="btn danger" onClick={async () => { await trashRelation(r.id); onClose(); }}>Eliminar relación</button><span className="grow" /><button className="btn primary" onClick={save}>Guardar</button></>}>
       <label className="field"><span>Tipo de relación</span>
         <input autoFocus list="rel-sugs" value={v.label} placeholder="Hermanos, amantes, rivales, jefe de…" onChange={(e) => setV({ ...v, label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} />
         <datalist id="rel-sugs">{['Padre/madre de', 'Hijo/a de', 'Hermanos', 'Pareja', 'Amantes', 'Ex pareja', 'Amigos', 'Mejores amigos', 'Rivales', 'Enemigos', 'Jefe de', 'Compañeros', 'Mentor de', 'Vecinos', 'Admira a', 'Odia a', 'Está enamorado/a de', 'Le debe algo a', 'Traicionó a'].map((x) => <option key={x} value={x} />)}</datalist>

@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db';
-import { createProject, deleteProject } from '../lib/data';
+import { createProject } from '../lib/data';
+import { TRASH_DAYS, daysLeft, purgeProject, restoreProject, trashProject } from '../lib/trash';
+import { TEMPLATES } from '../lib/templates';
 import { exportAllFile, exportProjectFile, importFile } from '../lib/backup';
 import { fmtDate, fmtNum } from '../lib/util';
 import { Modal } from '../components/ui';
@@ -11,7 +13,10 @@ import AccountModal, { SyncBadge } from '../components/Account';
 
 export default function Home() {
   const nav = useNavigate();
-  const projects = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray()) ?? [];
+  const all = useLiveQuery(() => db.projects.orderBy('updatedAt').reverse().toArray()) ?? [];
+  const projects = all.filter((p) => !p.deletedAt);
+  const trashed = all.filter((p) => p.deletedAt);
+  const [showTrash, setShowTrash] = useState(false);
   const words = useLiveQuery(async () => {
     const m: Record<string, number> = {};
     await db.scenes.each((s) => { m[s.projectId] = (m[s.projectId] || 0) + (s.words || 0); });
@@ -41,6 +46,7 @@ export default function Home() {
           <button className="btn" onClick={() => fileRef.current?.click()}>Importar proyecto</button>
           <button className="btn" onClick={exportAllFile} disabled={!projects.length}>Copia de todo</button>
           <button className="btn" onClick={() => setPrefs(true)}>⚙ Preferencias</button>
+          {trashed.length > 0 && <button className="btn" onClick={() => setShowTrash(true)}>🗑 Papelera ({trashed.length})</button>}
           <button className="btn primary" onClick={() => setCreating(true)}>＋ Nuevo proyecto</button>
         </div>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { doImport(e.target.files?.[0]); e.target.value = ''; }} />
@@ -66,7 +72,7 @@ export default function Home() {
                 <div className="pc-actions" onClick={(e) => e.stopPropagation()}>
                   <button className="icon-btn" title="Exportar proyecto" onClick={() => exportProjectFile(p.id)}>⬇</button>
                   <button className="icon-btn danger" title="Eliminar proyecto" onClick={() => {
-                    if (prompt(`Esta acción no se puede deshacer. Escribe el título del proyecto para eliminarlo:\n\n${p.title}`) === p.title) deleteProject(p.id);
+                    if (confirm(`¿Mover «${p.title}» a la papelera? Podrás recuperarlo durante ${TRASH_DAYS} días.`)) trashProject(p.id);
                   }}>🗑</button>
                 </div>
               </article>
@@ -76,6 +82,23 @@ export default function Home() {
       </main>
       {creating && <NewProjectModal onClose={() => setCreating(false)} onCreated={(id) => nav(`/p/${id}`)} />}
       {prefs && <AppSettingsModal onClose={() => setPrefs(false)} />}
+      {showTrash && (
+        <Modal title="Proyectos en la papelera" onClose={() => setShowTrash(false)}>
+          <p className="hint">Se borran definitivamente a los {TRASH_DAYS} días.</p>
+          {trashed.length === 0 && <p className="muted">La papelera está vacía.</p>}
+          <div className="list">
+            {trashed.map((p) => (
+              <div key={p.id} className="list-row">
+                <div className="grow"><strong>{p.title}</strong><div className="small muted">Eliminado {fmtDate(p.deletedAt!)} · quedan {daysLeft(p.deletedAt!)} días</div></div>
+                <button className="btn small primary" onClick={() => restoreProject(p.id)}>Restaurar</button>
+                <button className="btn small danger" onClick={() => {
+                  if (prompt('Esto no se puede deshacer. Escribe el título del proyecto para borrarlo para siempre:\n\n' + p.title) === p.title) purgeProject(p.id);
+                }}>Borrar</button>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
       {account && <AccountModal onClose={() => setAccount(false)} />}
     </div>
   );
@@ -86,9 +109,12 @@ function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [author, setAuthor] = useState('');
   const [genre, setGenre] = useState('');
   const [wordGoal, setWordGoal] = useState(80000);
+  const [tpl, setTpl] = useState('vacio');
+  const cur = TEMPLATES.find((t) => t.id === tpl)!;
+  const nBeats = cur.parts.reduce((a, p) => a + p.beats.length, 0);
   const ok = async () => {
     if (!title.trim()) return;
-    const p = await createProject({ title: title.trim(), author, genre, wordGoal });
+    const p = await createProject({ title: title.trim(), author, genre, wordGoal }, tpl);
     onClose();
     onCreated(p.id);
   };
@@ -98,6 +124,12 @@ function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreate
       <label className="field"><span>Autor/a</span><input value={author} onChange={(e) => setAuthor(e.target.value)} /></label>
       <label className="field"><span>Género</span><input value={genre} placeholder="Novela negra, fantasía, ficción histórica…" onChange={(e) => setGenre(e.target.value)} /></label>
       <label className="field"><span>Objetivo de palabras</span><input type="number" min={0} step={1000} value={wordGoal} onChange={(e) => setWordGoal(+e.target.value)} /></label>
+      <label className="field"><span>Estructura</span>
+        <select value={tpl} onChange={(e) => setTpl(e.target.value)}>
+          {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <p className="small muted">{cur.description}{nBeats ? ` Se crearán ${nBeats} capítulos, uno por cada punto, con una guía de lo que debe ocurrir en el motivo del capítulo y en la sinopsis de su escena. Puedes renombrarlos, fusionarlos o borrarlos.` : ''}</p>
     </Modal>
   );
 }

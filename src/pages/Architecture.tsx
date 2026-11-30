@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { db } from '../db';
 import { usePid, useProject, useScenes, useStrands } from '../hooks';
-import { nextOrder, removeReferences, reorder } from '../lib/data';
+import { nextOrder, reorder } from '../lib/data';
+import { trashStrand } from '../lib/trash';
 import { PALETTE } from '../lib/constants';
 import { uid } from '../lib/util';
 import RichEditor from '../components/RichEditor';
@@ -59,7 +60,7 @@ function Strands({ pid }: { pid: string }) {
         <div className="split-detail">
           <div className="row">
             <EditableTitle value={cur.name} onSave={(name) => db.strands.update(cur.id, { name })} className="h2 grow" />
-            <button className="btn danger" onClick={async () => { if (confirm(`¿Eliminar el hilo «${cur.name}»?`)) { await removeReferences(pid, 'strandIds', cur.id); await db.strands.delete(cur.id); setSel(null); } }}>Eliminar</button>
+            <button className="btn danger" onClick={async () => { if (confirm(`¿Mover el hilo «${cur.name}» a la papelera?`)) { await trashStrand(cur.id); setSel(null); } }}>Eliminar</button>
           </div>
           <ColorPicker value={cur.color} palette={PALETTE} onChange={(color) => db.strands.update(cur.id, { color })} />
           <RichEditor key={cur.id} value={cur.description} toolbar="full" className="paper" placeholder="Describe este hilo narrativo…" onSave={(description) => db.strands.update(cur.id, { description })} />

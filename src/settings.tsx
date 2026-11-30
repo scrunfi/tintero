@@ -16,12 +16,23 @@ export interface AppSettings {
   autoBackupMinutes: number;
   focusBackground: string;
   sound: boolean;
+  ttsVoice: string;
+  ttsRate: number;
+  styleCheck: boolean;
+  styleAdverbs: boolean;
+  styleWeak: boolean;
+  styleRepeats: boolean;
+  styleLong: boolean;
+  sprintMinutes: number;
+  sprintGoal: number;
 }
 
 const DEFAULTS: AppSettings = {
   theme: 'claro', editorFont: 'Literata', fontSize: 18, lineHeight: 1.7, pageWidth: 760, fullWidth: false, focusFullscreen: false,
   typewriter: false, spellcheck: true, paragraphFocus: false, indent: true,
   autoSnapshotMinutes: 0, autoBackupMinutes: 10, focusBackground: '', sound: false,
+  ttsVoice: '', ttsRate: 1, styleCheck: false, styleAdverbs: true, styleWeak: true, styleRepeats: true, styleLong: true,
+  sprintMinutes: 25, sprintGoal: 500,
 };
 
 const KEY = 'tintero.settings';
