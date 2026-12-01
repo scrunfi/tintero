@@ -65,7 +65,15 @@ export function blankScene(projectId: string, chapterId: string, title: string, 
   };
 }
 
-export async function addScene(projectId: string, chapterId: string, title = 'Nueva escena'): Promise<Scene> {
+/** Siguiente «Escena N» del capítulo: el mayor número usado (o el nº de escenas) más uno. */
+async function nextSceneTitle(chapterId: string) {
+  const scenes = await db.scenes.where('chapterId').equals(chapterId).toArray();
+  const used = scenes.map((s) => /^escena\s+(\d+)$/i.exec(s.title.trim())?.[1]).filter(Boolean).map(Number);
+  return `Escena ${Math.max(scenes.length, ...used) + 1}`;
+}
+
+export async function addScene(projectId: string, chapterId: string, title?: string): Promise<Scene> {
+  title ??= await nextSceneTitle(chapterId);
   const order = await nextOrder('scenes', (s) => s.chapterId === chapterId);
   const sc = blankScene(projectId, chapterId, title, order);
   await db.scenes.add(sc);

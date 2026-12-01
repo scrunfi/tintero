@@ -89,7 +89,7 @@ export default function ChapterDetail() {
               <button className={view === 'esquema' ? 'on' : ''} onClick={() => setV('esquema')}>Esquema</button>
             </div>
             <span className="grow" />
-            <button className="btn primary" onClick={async () => { const s = await addScene(pid, ch.id, `Escena ${scenes.length + 1}`); if (view !== 'corcho') nav(`/p/${pid}/escena/${s.id}`); }}>＋ Nueva escena</button>
+            <button className="btn primary" onClick={async () => { const s = await addScene(pid, ch.id); if (view !== 'corcho') nav(`/p/${pid}/escena/${s.id}`); }}>＋ Nueva escena</button>
           </div>
           {scenes.length === 0 && <Empty>Este capítulo no tiene escenas.</Empty>}
 
