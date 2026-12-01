@@ -17,6 +17,7 @@ export function ConvertModal({ pid, kind, id, onClose }: { pid: string; kind: Le
   // Por defecto no se conserva el elemento si está vacío (lo normal al corregir un error); si tiene texto, siempre se conserva.
   const [keep, setKeep] = useState(false);
   const [merge, setMerge] = useState(true);
+  const [chScenes, setChScenes] = useState<'chapters' | 'keep' | 'drop'>('chapters');
   const [children, setChildren] = useState<'scenes' | 'keep'>('scenes');
   const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
@@ -83,7 +84,7 @@ export function ConvertModal({ pid, kind, id, onClose }: { pid: string; kind: Le
       if (kind === 'scene' && to === 'chapter') nav(`/p/${pid}/capitulos/${await sceneToChapter(id, { withFollowing })}`);
       else if (kind === 'scene' && to === 'part') { await sceneToPart(id, { withFollowing, keepScene: keep || !info.empty }); nav(`/p/${pid}/capitulos`); }
       else if (kind === 'chapter' && to === 'scene') nav(`/p/${pid}/escena/${await chapterToScene(id, { targetChapterId: target, merge })}`);
-      else if (kind === 'chapter' && to === 'part') { await chapterToPart(id, { withFollowing, keepChapter: keep || !info.empty }); nav(`/p/${pid}/capitulos`); }
+      else if (kind === 'chapter' && to === 'part') { await chapterToPart(id, { withFollowing, scenes: chScenes === 'drop' && !info.empty ? 'keep' : chScenes }); nav(`/p/${pid}/capitulos`); }
       else if (kind === 'part' && to === 'chapter') nav(`/p/${pid}/capitulos/${await partToChapter(id, { children })}`);
       else if (kind === 'part' && to === 'scene') nav(`/p/${pid}/escena/${await partToScene(id, { targetChapterId: target })}`);
       onClose();
@@ -133,7 +134,9 @@ export function ConvertModal({ pid, kind, id, onClose }: { pid: string; kind: Le
       {kind === 'chapter' && to === 'part' && <>
         <p className="hint">Se crea una parte nueva, con el título del capítulo, que empieza en este punto.</p>
         {info.followingChapters > 0 && <label className="check"><input type="checkbox" checked={withFollowing} onChange={(e) => setWithFollowing(e.target.checked)} /> Pasar a la nueva parte los {info.followingChapters} {info.followingChapters === 1 ? 'capítulo siguiente' : 'capítulos siguientes'}</label>}
-        <label className="check"><input type="checkbox" checked={keep || !info.empty} disabled={!info.empty} onChange={(e) => setKeep(e.target.checked)} /> Conservar el capítulo dentro de la nueva parte{!info.empty && ' (tiene texto, así que se conserva)'}</label>
+        {info.sceneCount > 0 && <label className="check"><input type="radio" name="chscenes" checked={chScenes === 'chapters'} onChange={() => setChScenes('chapters')} /> Cada {info.sceneCount === 1 ? 'escena' : `una de sus ${info.sceneCount} escenas`} pasa a ser un capítulo de la nueva parte</label>}
+        {info.sceneCount > 0 && <label className="check"><input type="radio" name="chscenes" checked={chScenes === 'keep'} onChange={() => setChScenes('keep')} /> Conservar el capítulo entero, con sus escenas, dentro de la nueva parte</label>}
+        {info.empty && <label className="check"><input type="radio" name="chscenes" checked={chScenes === 'drop'} onChange={() => setChScenes('drop')} /> Eliminar el capítulo (está vacío)</label>}
       </>}
 
       {kind === 'part' && to === 'chapter' && <>

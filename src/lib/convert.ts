@@ -208,8 +208,12 @@ async function chapterIntoScene(ch: Chapter, targetChapterId: string, merge: boo
   return firstId;
 }
 
-/** Capítulo → parte. El título pasa a una parte nueva que empieza en este punto. */
-export async function chapterToPart(chapterId: string, o: { withFollowing: boolean; keepChapter: boolean }): Promise<string> {
+/**
+ * Capítulo → parte. El título pasa a una parte nueva que empieza en este punto.
+ * Sus escenas pueden convertirse en capítulos de la parte (`scenes: 'chapters'`),
+ * quedarse juntas en el mismo capítulo (`'keep'`) o eliminarse si está vacío (`'drop'`).
+ */
+export async function chapterToPart(chapterId: string, o: { withFollowing: boolean; scenes: 'chapters' | 'keep' | 'drop' }): Promise<string> {
   const ch = await db.chapters.get(chapterId);
   if (!ch) throw new Error('El capítulo no existe.');
   const pid = ch.projectId;
@@ -217,9 +221,23 @@ export async function chapterToPart(chapterId: string, o: { withFollowing: boole
   const group = await chaptersIn(pid, ch.partId ?? null);
   const following = o.withFollowing ? group.slice(group.findIndex((c) => c.id === ch.id) + 1) : [];
   const part = await insertPart(pid, ch.title, ch.partId ?? null);
-  const moving = [...(o.keepChapter ? [ch] : []), ...following];
-  if (moving.length) await setOrders('chapters', moving.map((c) => c.id), { partId: part.id });
-  if (!o.keepChapter) {
+  const newChapters: string[] = [];
+  const mode = o.scenes === 'chapters' && !(await db.scenes.where('chapterId').equals(ch.id).count()) ? 'keep' : o.scenes;
+  if (mode === 'chapters') {
+    // Cada escena pasa a ser un capítulo con su título; el motivo y las notas del capítulo van a las notas del primero.
+    const scenes = await scenesIn(ch.id);
+    const notes = chapterNotesHtml(ch);
+    for (const [i, s] of scenes.entries()) {
+      const c: Chapter = { id: uid(), projectId: pid, partId: part.id, title: s.title || `Capítulo ${i + 1}`, reason: '', notes: i === 0 ? notes : '', order: i, createdAt: Date.now() };
+      await db.chapters.add(c);
+      await db.scenes.update(s.id, { chapterId: c.id, order: 0 });
+      newChapters.push(c.id);
+    }
+    await db.chapters.delete(ch.id);
+  }
+  const moving = [...(mode === 'keep' ? [ch.id] : newChapters), ...following.map((c) => c.id)];
+  if (moving.length) await setOrders('chapters', moving, { partId: part.id });
+  if (mode === 'drop') {
     const scenes = await scenesIn(ch.id);
     const ids = scenes.map((s) => s.id);
     if (ids.length) {
