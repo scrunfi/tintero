@@ -11,9 +11,10 @@ import { fmtDate, fmtNum, stripHtml, todayStr, uid, wordsOfHtml } from '../lib/u
 import RichEditor, { listComments, removeComment, updateComment, type CommentInfo } from '../components/RichEditor';
 import RefViewer from '../components/RefViewer';
 import Diff from '../components/Diff';
-import { ChipSelect, EditableTitle, Modal, Progress, PromptModal, TextField } from '../components/ui';
+import { AdvancedMenu, ChipSelect, EditableTitle, Modal, Progress, PromptModal, TextField } from '../components/ui';
 import { useSettings } from '../settings';
 import { SprintStartModal } from '../components/Sprint';
+import { ConvertModal } from '../components/Convert';
 import { styleCounts, LONG_SENTENCE, REPEAT_WINDOW } from '../components/styleCheck';
 import { readBlocks, stopReading, ttsSupported } from '../lib/tts';
 
@@ -300,6 +301,7 @@ function Details({ scene, pid, p, up, onDelete }: { scene: Scene; pid: string; p
       <label className="field"><span>Objetivo de palabras de la escena</span><input type="number" min={0} step={100} value={scene.wordTarget || ''} onChange={(e) => up({ wordTarget: +e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={scene.include} onChange={(e) => up({ include: e.target.checked })} /> Incluir al exportar el manuscrito</label>
       <p className="small muted">Creada {fmtDate(scene.createdAt)} · modificada {fmtDate(scene.updatedAt)}</p>
+      <ConvertButton pid={pid} id={scene.id} />
       <button className="btn danger small" onClick={onDelete}>Eliminar escena</button>
     </div>
   );
@@ -371,3 +373,11 @@ function SnapshotView({ snap, current, onClose, onRestore }: { snap: Snapshot; c
   );
 }
 
+
+function ConvertButton({ pid, id }: { pid: string; id: string }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <AdvancedMenu small items={[{ label: '⇄ Convertir en capítulo o parte…', title: 'Por si la creaste en el nivel equivocado', onClick: () => setOpen(true) }]} />
+    {open && <ConvertModal pid={pid} kind="scene" id={id} onClose={() => setOpen(false)} />}
+  </>;
+}

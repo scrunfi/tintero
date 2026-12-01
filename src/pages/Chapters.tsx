@@ -6,7 +6,8 @@ import { addChapter, nextOrder, reorder } from '../lib/data';
 import { STATUS } from '../lib/constants';
 import { fmtNum, stripHtml, uid } from '../lib/util';
 import { trashPart } from '../lib/trash';
-import { EditableTitle, Empty, PromptModal, useDragList } from '../components/ui';
+import { AdvancedMenu, EditableTitle, Empty, PromptModal, useDragList } from '../components/ui';
+import { ConvertModal } from '../components/Convert';
 
 export default function Chapters() {
   const pid = usePid();
@@ -16,6 +17,7 @@ export default function Chapters() {
   const nav = useNavigate();
   const [addingPart, setAddingPart] = useState(false);
   const [addingCh, setAddingCh] = useState<string | null | false>(false);
+  const [convertPart, setConvertPart] = useState<string | null>(null);
   const groups: { id: string | null; title: string }[] = [{ id: null, title: '' }, ...parts.map((p) => ({ id: p.id, title: p.title }))];
   const partDrag = useDragList(parts.map((p) => p.id), (ids) => reorder('parts', ids));
 
@@ -39,6 +41,7 @@ export default function Chapters() {
                   <span className="drag-handle" title="Arrastra para reordenar partes">⠿</span>
                   <EditableTitle value={g.title} onSave={(title) => db.parts.update(g.id!, { title })} className="h2 grow" />
                   <button className="btn small" onClick={() => setAddingCh(g.id)}>＋ Capítulo</button>
+                  <AdvancedMenu small items={[{ label: '⇄ Convertir en capítulo o escena…', title: 'Por si la creaste en el nivel equivocado', onClick: () => setConvertPart(g.id) }]} />
                   <button className="btn small danger" onClick={async () => {
                     if (!confirm(`¿Mover la parte «${g.title}» a la papelera? Sus capítulos no se borrarán.`)) return;
                     await trashPart(g.id!);
@@ -50,6 +53,7 @@ export default function Chapters() {
           );
         })}
       </div>
+      {convertPart && <ConvertModal pid={pid} kind="part" id={convertPart} onClose={() => setConvertPart(null)} />}
       {addingPart && <PromptModal title="Nueva parte" label="Título" initial={`Parte ${parts.length + 1}`} onClose={() => setAddingPart(false)} onSubmit={async (title) => {
         const order = await nextOrder('parts', (x) => x.projectId === pid);
         await db.parts.add({ id: uid(), projectId: pid, title, order });

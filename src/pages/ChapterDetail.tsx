@@ -8,7 +8,8 @@ import { trashChapter, trashScene } from '../lib/trash';
 import { STATUS } from '../lib/constants';
 import { fmtNum, uid } from '../lib/util';
 import RichEditor from '../components/RichEditor';
-import { EditableTitle, Empty, useDragList } from '../components/ui';
+import { AdvancedMenu, EditableTitle, Empty, useDragList } from '../components/ui';
+import { ConvertModal } from '../components/Convert';
 
 type View = 'corcho' | 'lista' | 'esquema';
 
@@ -23,6 +24,7 @@ export default function ChapterDetail() {
   const chars = useCharacters(pid);
   const [view, setView] = useState<View>(() => (localStorage.getItem('tintero.chview') as View) || 'corcho');
   const [tab, setTab] = useState<'escenas' | 'motivo' | 'notas'>('escenas');
+  const [convert, setConvert] = useState<{ kind: 'chapter' | 'scene'; id: string } | null>(null);
   const scenes = all.filter((s) => s.chapterId === chid);
   const drag = useDragList(scenes.map((s) => s.id), (ids) => reorder('scenes', ids));
   if (!ch || !p) return null;
@@ -46,12 +48,14 @@ export default function ChapterDetail() {
         e.target.value = '';
         if (v === 'dup') duplicate(s);
         else if (v === 'del') { if (confirm(`¿Mover la escena «${s.title}» a la papelera?`)) trashScene(s.id); }
+        else if (v === 'conv') setConvert({ kind: 'scene', id: s.id });
         else if (v.startsWith('mv:')) move(s, v.slice(3));
       }}>
         <option value="">⋯</option>
         <option value="dup">Duplicar</option>
         <optgroup label="Mover a">{chapters.filter((c) => c.id !== ch.id).map((c) => <option key={c.id} value={'mv:' + c.id}>{c.title}</option>)}</optgroup>
         <option value="del">Eliminar</option>
+        <optgroup label="Avanzado"><option value="conv">⇄ Convertir en capítulo o parte…</option></optgroup>
       </select>
     </div>
   );
@@ -64,6 +68,7 @@ export default function ChapterDetail() {
           <EditableTitle value={ch.title} onSave={(title) => db.chapters.update(ch.id, { title })} className="h1 grow" />
           <span className="muted small">{scenes.length} escenas · {fmtNum(words)} palabras</span>
           <Link className="btn" to={`/p/${pid}/manuscrito?cap=${ch.id}`}>📖 Leer capítulo</Link>
+          <AdvancedMenu items={[{ label: '⇄ Convertir en parte o escena…', title: 'Por si lo creaste en el nivel equivocado', onClick: () => setConvert({ kind: 'chapter', id: ch.id }) }]} />
           <button className="btn danger" onClick={async () => { if (confirm(`¿Mover el capítulo «${ch.title}» y todas sus escenas a la papelera?`)) { await trashChapter(ch.id); nav(`/p/${pid}/capitulos`); } }}>Eliminar</button>
         </div>
         <div className="tabs">
@@ -151,6 +156,7 @@ export default function ChapterDetail() {
           )}
         </>}
       </div>
+      {convert && <ConvertModal pid={pid} kind={convert.kind} id={convert.id} onClose={() => setConvert(null)} />}
     </div>
   );
 }

@@ -166,3 +166,21 @@ export function useDragList(ids: string[], onReorder: (ids: string[]) => void) {
   });
   return props;
 }
+
+/** Menú desplegable «Avanzado» para acciones poco frecuentes. */
+export function AdvancedMenu({ items, small }: { items: { label: string; title?: string; onClick: () => void }[]; small?: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  return (
+    <details ref={ref} className="adv-menu">
+      <summary className={'btn' + (small ? ' small' : '')} title="Acciones avanzadas">Avanzado ▾</summary>
+      <div className="adv-pop">
+        {items.map((it) => <button key={it.label} title={it.title} onClick={() => { if (ref.current) ref.current.open = false; it.onClick(); }}>{it.label}</button>)}
+      </div>
+    </details>
+  );
+}

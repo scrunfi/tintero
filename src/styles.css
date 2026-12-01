@@ -43,6 +43,7 @@ input[type='range'] { padding: 0; accent-color: var(--accent); }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.danger { color: var(--danger); }
+.error { color: var(--danger); }
 .btn.small { padding: 4px 10px; font-size: .85rem; }
 .btn.big { padding: 12px 26px; font-size: 1.1rem; }
 .icon-btn { border: 0; background: none; cursor: pointer; padding: 4px 7px; border-radius: 6px; color: var(--muted); }
@@ -530,3 +531,10 @@ html, body, #root, .app { width: 100%; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 @media (max-width: 1000px) { .two-col { grid-template-columns: 1fr; } }
 .rhythm thead th, .evo thead th { background: var(--surface2); font-weight: 600; font-size: .78rem; color: var(--muted); }
+.adv-menu { position: relative; display: inline-block; }
+.adv-menu > summary { list-style: none; }
+.adv-menu > summary::-webkit-details-marker { display: none; }
+.adv-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 230px; display: flex; flex-direction: column; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+.adv-pop button { text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: .9rem; color: inherit; }
+.adv-pop button:hover { background: var(--accent-soft); }
+.inspector .adv-pop { left: 0; right: auto; }
