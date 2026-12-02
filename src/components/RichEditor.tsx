@@ -10,6 +10,10 @@ import Focus from '@tiptap/extension-focus';
 import { debounce, uid, countWords } from '../lib/util';
 import { PromptModal } from './ui';
 import { StyleCheck, refreshStyleCheck, type StyleOptions } from './styleCheck';
+import { looksLikeMarkdown, markdownToHtml, hasCodeBlocks, convertMarkdownInHtml } from '../lib/markdown';
+
+/** Contenido listo para el editor: el Markdown antiguo pegado como bloque de código se traduce al formato de la app. */
+const prepare = (html: string) => (hasCodeBlocks(html) ? convertMarkdownInHtml(html) : html || '');
 
 /** Marca de comentario en línea (como las anotaciones de Scrivener). */
 export const CommentMark = Mark.create({
@@ -113,9 +117,11 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
   const [commenting, setCommenting] = useState(false);
   const saver = useMemo(() => debounce((html: string) => { lastSaved.current = html; saveRef.current(html); }, 700), []);
 
+  const editorRef = useRef<Editor | null>(null);
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      // Sin bloques de código ni código en línea: en una novela solo cambiaban la fuente y bloqueaban los estilos.
+      StarterKit.configure({ codeBlock: false, code: false }),
       Underline,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight.configure({ multicolor: true }),
@@ -125,10 +131,23 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
       SpanishTypography,
       StyleCheck.configure({ get: () => styleRef.current ?? { enabled: false, adverbs: false, weak: false, repeats: false, long: false } }),
     ],
-    content: value || '',
+    content: prepare(value),
     editable: !readOnly,
     autofocus: autofocus ? 'end' : false,
-    editorProps: { attributes: { spellcheck: spellcheck ? 'true' : 'false', class: 'prose' } },
+    editorProps: {
+      attributes: { spellcheck: spellcheck ? 'true' : 'false', class: 'prose' },
+      // Pegar Markdown: se traduce al formato de la app (cursivas, negritas, títulos…) con la fuente del editor.
+      handlePaste: (_view, event) => {
+        const ed = editorRef.current;
+        const text = event.clipboardData?.getData('text/plain') || '';
+        const html = event.clipboardData?.getData('text/html') || '';
+        if (!ed || !text.trim()) return false;
+        if (!looksLikeMarkdown(text) && !/<pre[\s>]|<code[\s>]/i.test(html)) return false;
+        event.preventDefault();
+        ed.chain().focus().insertContent(markdownToHtml(text)).run();
+        return true;
+      },
+    },
     onUpdate: ({ editor }) => {
       const html = editor.isEmpty ? '' : editor.getHTML();
       saver(html);
@@ -138,14 +157,20 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
     },
     onSelectionUpdate: ({ editor }) => { if (twRef.current) centerCaret(editor); },
     onBlur: () => saver.flush(),
-    onCreate: ({ editor }) => { wordsRef.current?.(countWords(editor.getText())); onEditor?.(editor); },
+    onCreate: ({ editor }) => {
+      editorRef.current = editor;
+      wordsRef.current?.(countWords(editor.getText()));
+      onEditor?.(editor);
+      // Si el contenido guardado traía Markdown en bloques de código, guardar ya la versión traducida.
+      if (!readOnly && hasCodeBlocks(value)) saver(editor.isEmpty ? '' : editor.getHTML());
+    },
   });
 
   // Aplicar cambios externos (p. ej. buscar y reemplazar, restaurar instantánea)
   useEffect(() => {
     if (!editor) return;
     if (value !== lastSaved.current && value !== editor.getHTML()) {
-      editor.commands.setContent(value || '', false);
+      editor.commands.setContent(prepare(value), false);
       lastSaved.current = value;
       wordsRef.current?.(countWords(editor.getText()));
     }
@@ -196,6 +221,12 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
                 const { from, to } = editor.state.selection;
                 const t = editor.state.doc.textBetween(from, to);
                 c().insertContent(`«${t}»`).run();
+              })}
+              {b('M↓', 'Convertir el Markdown del texto (*cursiva*, **negrita**, # títulos…) al formato de la app', false, () => {
+                const html = editor.getHTML();
+                const conv = convertMarkdownInHtml(html);
+                if (conv === html) return alert('No se ha encontrado Markdown que convertir en este texto.');
+                c().setContent(conv, true).run();
               })}
               {b('💬', 'Añadir comentario al texto seleccionado', editor.isActive('comment'), () => {
                 if (editor.state.selection.empty) return alert('Selecciona primero el texto que quieres comentar.');

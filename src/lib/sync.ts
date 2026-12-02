@@ -3,6 +3,7 @@ import Dexie from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { db, PROJECT_TABLES } from '../db';
 import { stripHtml, uid as newId } from './util';
+import { fixMarkdownScenes } from './markdown';
 
 /* La clave publicable es pública por diseño: la seguridad la da RLS (cada usuario solo ve sus filas). */
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://zndbyhmhkzianefdulpe.supabase.co';
@@ -226,6 +227,8 @@ async function syncOnce() {
     linkedUser = uid;
     const errors = await push(uid);
     await pull(uid, false);
+    // Escenas que llegaron con Markdown pegado como código: traducirlas y subir la versión corregida.
+    if (await fixMarkdownScenes().catch(() => 0)) errors.push(...(await push(uid)));
     await refreshPendingCount();
     if (errors.length) setState({ status: 'error', message: `Algunos cambios no se pudieron subir: ${errors[0]}`, lastSync: Date.now() });
     else setState({ status: 'ok', message: '', lastSync: Date.now() });
