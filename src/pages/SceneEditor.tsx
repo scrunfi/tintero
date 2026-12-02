@@ -205,7 +205,7 @@ export default function SceneEditor() {
         <div className="editor-scroll scroll-y" style={pageStyle}>{editorEl}</div>
         {panel && (
           <aside className="inspector scroll-y">
-            {panel === 'detalles' && <Details scene={scene} pid={pid} p={p} up={up} onDelete={async () => {
+            {panel === 'detalles' && <Details key={scene.id} scene={scene} pid={pid} p={p} up={up} prevEnd={prev?.timeEnd || undefined} onDelete={async () => {
               if (!confirm('¿Mover esta escena a la papelera?')) return;
               await trashScene(scene.id);
               nav(`/p/${pid}/capitulos/${scene.chapterId}`);
@@ -249,7 +249,28 @@ function StyleLegendInner({ editor }: { editor: Editor | null }) {
   );
 }
 
-function Details({ scene, pid, p, up, onDelete }: { scene: Scene; pid: string; p: Project; up: (p: Partial<Scene>) => void; onDelete: () => void }) {
+/**
+ * Campo de fecha y hora con estado propio: si se repintara con el valor guardado en cada
+ * pulsación, el navegador reiniciaría el segmento que se está escribiendo (p. ej. los minutos).
+ * Si no hay valor muestra `fallback` en gris, sin guardarlo hasta que el usuario lo cambie.
+ */
+function DateTimeInput({ value, fallback, onSave }: { value: string; fallback?: string; onSave: (v: string) => void }) {
+  const [local, setLocal] = useState(value || fallback || '');
+  const editing = useRef(false);
+  useEffect(() => { if (!editing.current) setLocal(value || fallback || ''); }, [value, fallback]);
+  const isDefault = !value && !!fallback && local === fallback;
+  return <>
+    <input type="datetime-local" value={local} style={isDefault ? { color: 'var(--muted)' } : undefined}
+      title={isDefault ? 'Propuesto: fin de la escena anterior' : undefined}
+      onFocus={() => { editing.current = true; }}
+      onBlur={() => { editing.current = false; if (local !== value && !isDefault) onSave(local); }}
+      onChange={(e) => { setLocal(e.target.value); onSave(e.target.value); }} />
+    {isDefault && <button type="button" className="link small" style={{ alignSelf: 'flex-start' }} title="Guardar el fin de la escena anterior como valor de este campo"
+      onClick={(e) => { e.preventDefault(); onSave(fallback!); }}>Usar esta fecha</button>}
+  </>;
+}
+
+function Details({ scene, pid, p, up, onDelete, prevEnd }: { scene: Scene; pid: string; p: Project; up: (p: Partial<Scene>) => void; onDelete: () => void; prevEnd?: string }) {
   const chars = useCharacters(pid);
   const places = usePlaces(pid);
   const things = useThings(pid);
@@ -279,9 +300,10 @@ function Details({ scene, pid, p, up, onDelete }: { scene: Scene; pid: string; p
       <div className="field"><span>Objetos</span><ChipSelect options={things.map((c) => ({ id: c.id, label: c.name }))} value={scene.objectIds} onChange={(objectIds) => up({ objectIds })} /></div>
       <div className="field"><span>Hilos narrativos</span><ChipSelect options={strands.map((c) => ({ id: c.id, label: c.name, color: c.color }))} value={scene.strandIds} onChange={(strandIds) => up({ strandIds })} /></div>
       <div className="grid2 tight">
-        <label className="field"><span>Fecha y hora (inicio)</span><input type="datetime-local" value={scene.time} onChange={(e) => up({ time: e.target.value })} /></label>
-        <label className="field"><span>Fin (opcional)</span><input type="datetime-local" value={scene.timeEnd} onChange={(e) => up({ timeEnd: e.target.value })} /></label>
+        <label className="field"><span>Fecha y hora (inicio)</span><DateTimeInput value={scene.time} fallback={prevEnd} onSave={(time) => up({ time })} /></label>
+        <label className="field"><span>Fin (opcional)</span><DateTimeInput value={scene.timeEnd} fallback={prevEnd} onSave={(timeEnd) => up({ timeEnd })} /></label>
       </div>
+      {prevEnd && (!scene.time || !scene.timeEnd) && <p className="small muted">En gris: fin de la escena anterior, propuesto por defecto. Se guarda al pulsar «Usar esta fecha» o al cambiarlo.</p>}
       <div className="field"><span>Palabras clave</span>
         <div className="chips">
           {(scene.keywords || []).map((k) => <span key={k} className="chip">{k}<button onClick={() => up({ keywords: scene.keywords.filter((x) => x !== k) })}>×</button></span>)}
