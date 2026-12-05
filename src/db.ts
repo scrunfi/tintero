@@ -93,12 +93,12 @@ export interface Character {
 
 export interface Place {
   id: string; projectId: string; name: string; nation: string; region: string; city: string;
-  group: string; description: string; images: ImageItem[]; order: number; createdAt: number;
+  group: string; description: string; images: ImageItem[]; order: number; createdAt: number; status?: SceneStatus;
 }
 
 export interface Thing {
   id: string; projectId: string; name: string; group: string; description: string;
-  images: ImageItem[]; order: number; createdAt: number;
+  images: ImageItem[]; order: number; createdAt: number; status?: SceneStatus;
 }
 
 export interface Relation {
@@ -160,7 +160,7 @@ export interface Version {
   tables: Record<string, any[]>;
 }
 
-export interface TimelineEvent { id: string; projectId: string; title: string; description: string; time: string; color: string; /** Personajes implicados (aparece en su ficha). */ characterIds?: string[] }
+export interface TimelineEvent { id: string; projectId: string; title: string; description: string; time: string; color: string; /** Personajes implicados (aparece en su ficha). */ characterIds?: string[]; /** Lugares y objetos implicados. */ elementIds?: string[] }
 
 export interface ResearchItem {
   id: string; projectId: string; parentId: string | null; type: 'folder' | 'note' | 'image' | 'link' | 'file';

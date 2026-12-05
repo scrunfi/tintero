@@ -87,8 +87,9 @@ export function ChipSelect({ options, value, onChange, placeholder = 'Añadir…
   );
 }
 
-export function ImageGallery({ images, onChange }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void }) {
-  const [view, setView] = useState<ImageItem | null>(null);
+/** Galería de imágenes: cuadrícula con subtítulos; la primera es la imagen de perfil; clic para verla a tamaño completo. */
+export function ImageGallery({ images, onChange, readOnly }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; readOnly?: boolean }) {
+  const [view, setView] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const add = async (files: FileList | null) => {
     if (!files) return;
@@ -96,22 +97,44 @@ export function ImageGallery({ images, onChange }: { images: ImageItem[]; onChan
     for (const f of Array.from(files)) added.push({ id: uid(), name: f.name, data: await resizeImage(f), caption: '' });
     onChange([...images, ...added]);
   };
+  const cur = view !== null ? images[view] : null;
+  const go = (d: number) => setView((v) => (v === null || !images.length ? v : (v + d + images.length) % images.length));
+  useEffect(() => {
+    if (view === null) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [view === null, images.length]);
   return (
     <div>
-      <div className="gallery" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
-        {images.map((im) => (
+      {readOnly && !images.length && <p className="muted small">No hay imágenes.</p>}
+      <div className="gallery" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (readOnly) return; e.preventDefault(); add(e.dataTransfer.files); }}>
+        {images.map((im, i) => (
           <figure key={im.id} className="thumb">
-            <img src={im.data} alt={im.caption || im.name} onClick={() => setView(im)} />
-            <input value={im.caption} placeholder="Pie de imagen" onChange={(e) => onChange(images.map((x) => (x.id === im.id ? { ...x, caption: e.target.value } : x)))} />
-            <button className="icon-btn danger" title="Eliminar imagen" onClick={() => confirm('¿Eliminar esta imagen?') && onChange(images.filter((x) => x.id !== im.id))}>🗑</button>
+            <div className="thumb-img">
+              <img src={im.data} alt={im.caption || im.name} onClick={() => setView(i)} />
+              {i === 0 && <span className="thumb-profile">Imagen de perfil</span>}
+              {!readOnly && (
+                <div className="thumb-actions">
+                  {i > 0 && <button className="icon-btn" title="Usar como imagen de perfil" onClick={() => onChange([im, ...images.filter((x) => x.id !== im.id)])}>★</button>}
+                  <button className="icon-btn danger" title="Eliminar imagen" onClick={() => confirm('¿Eliminar esta imagen?') && onChange(images.filter((x) => x.id !== im.id))}>🗑</button>
+                </div>
+              )}
+            </div>
+            {readOnly ? <figcaption>{im.caption || <span className="muted">{im.name}</span>}</figcaption>
+              : <input value={im.caption} placeholder="Pie de imagen" onChange={(e) => onChange(images.map((x) => (x.id === im.id ? { ...x, caption: e.target.value } : x)))} />}
           </figure>
         ))}
-        <button className="thumb add" onClick={() => input.current?.click()}>＋<br /><span className="small">Añadir imágenes<br />(o arrastra aquí)</span></button>
+        {!readOnly && <button className="thumb add" onClick={() => input.current?.click()}>＋<br /><span className="small">Añadir imagen<br />(o arrastra aquí)</span></button>}
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
-      {view && (
-        <Modal title={view.caption || view.name} onClose={() => setView(null)} wide>
-          <img src={view.data} alt={view.caption} style={{ maxWidth: '100%', maxHeight: '75vh', display: 'block', margin: '0 auto' }} />
+      {cur && (
+        <Modal title={`${cur.caption || cur.name}  ·  ${view! + 1} / ${images.length}`} onClose={() => setView(null)} wide>
+          <div className="viewer">
+            {images.length > 1 && <button className="viewer-nav left" title="Anterior (←)" onClick={() => go(-1)}>‹</button>}
+            <img src={cur.data} alt={cur.caption} />
+            {images.length > 1 && <button className="viewer-nav right" title="Siguiente (→)" onClick={() => go(1)}>›</button>}
+          </div>
         </Modal>
       )}
     </div>

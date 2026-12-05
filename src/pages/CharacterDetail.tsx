@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Character, type SceneStatus, type SectionData } from '../db';
+import { db, type Character, type SectionData } from '../db';
 import { useChapters, usePid, useProject, useScenes } from '../hooks';
 import { CHARACTER_SECTIONS, PALETTE, STATUS } from '../lib/constants';
-import { trashCharacter, trashEvent } from '../lib/trash';
-import { escapeHtml, resizeImage, stripHtml, uid } from '../lib/util';
+import { trashCharacter } from '../lib/trash';
+import { EventsBox, ProfileImage, SheetMenu, StatusButton, ViewToggle, useSheetMode } from '../components/Sheet';
+import { escapeHtml, stripHtml } from '../lib/util';
 import { duplicateCharacter } from '../lib/duplicate';
 import RichEditor from '../components/RichEditor';
 import { ColorPicker, EditableTitle, ImageGallery, TextField } from '../components/ui';
@@ -14,8 +15,6 @@ const SECTION_ICON: Record<string, string> = {
   personal: '🪪', physical: '👤', behavior: '🎭', psychology: '⚙', ideas: '💡', sociology: '👥', before: '⏳', conflict: '⚔', evolution: '📈',
   desc: '✎', images: '🖼', scenes: '🎬',
 };
-const STATUS_ORDER: SceneStatus[] = ['todo', 'progress', 'done'];
-const fmtDate = (t: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); return m ? `${m[3]}/${m[2]}/${m[1]}` : t; };
 const textToHtml = (t: string) => t.split(/\n{2,}/).map((x) => `<p>${escapeHtml(x).replace(/\n/g, '<br>')}</p>`).join('');
 
 export default function CharacterDetail() {
@@ -24,18 +23,12 @@ export default function CharacterDetail() {
   const nav = useNavigate();
   const p = useProject(pid);
   const c = useLiveQuery(() => db.characters.get(cid!), [cid]);
-  const events = useLiveQuery(() => db.events.where('projectId').equals(pid).toArray(), [pid]) ?? [];
-  const [mode, setMode] = useState<'cards' | 'reading'>(() => (localStorage.getItem('tintero.charMode') as 'cards' | 'reading') || 'cards');
+  const [mode, setM] = useSheetMode();
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [showData, setShowData] = useState(false);
-  const [newEv, setNewEv] = useState<{ time: string; title: string } | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
   if (!c || !p) return null;
   const up = (patch: Partial<Character>) => db.characters.update(c.id, patch);
-  const setM = (m: 'cards' | 'reading') => { setMode(m); localStorage.setItem('tintero.charMode', m); };
   const sections = [...CHARACTER_SECTIONS, ...(p.extraSections || []).map((x) => ({ ...x, hint: '' }))];
-  const status = c.status || 'todo';
-  const myEvents = events.filter((e) => e.characterIds?.includes(c.id)).sort((a, b) => a.time.localeCompare(b.time));
   const profile = c.images[0];
 
   const panels: { key: string; title: string; done: number; total: number }[] = c.kind === 'main'
@@ -51,16 +44,7 @@ export default function CharacterDetail() {
   const toggle = (k: string, i: number) => setOpen({ ...open, [k]: !isOpen(k, i) });
   const dotColor = (done: number, total: number) => STATUS[done === 0 ? 'todo' : done >= total ? 'done' : 'progress'].color;
 
-  const addProfile = async (f?: File) => {
-    if (!f) return;
-    const im = { id: uid(), name: f.name, data: await resizeImage(f), caption: '' };
-    up({ images: [im, ...c.images] });
-  };
-  const saveEvent = async () => {
-    if (!newEv?.title.trim() || !newEv.time) return alert('Indica una fecha y qué ocurre.');
-    await db.events.put({ id: uid(), projectId: pid, title: newEv.title.trim(), description: '', time: newEv.time, color: c.color || PALETTE[6], characterIds: [c.id] });
-    setNewEv(null);
-  };
+  const showImages = () => { setOpen({ ...open, images: true }); setTimeout(() => document.getElementById('cp-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
 
   const readingBody = (key: string) => {
     if (key === 'desc') return stripHtml(c.description) ? <div className="prose cp-read" dangerouslySetInnerHTML={{ __html: c.description }} /> : null;
@@ -83,23 +67,17 @@ export default function CharacterDetail() {
             <div className="crumb"><Link to={`/p/${pid}/personajes`}>Personajes</Link> › {c.name || 'Sin nombre'}</div>
             <EditableTitle value={c.name} onSave={(name) => up({ name })} className="h1 cp-name" />
           </div>
-          <button className="cp-status" title={`Estado de la ficha: ${STATUS[status].name} (clic para cambiar)`} onClick={() => up({ status: STATUS_ORDER[(STATUS_ORDER.indexOf(status) + 1) % 3] })}><i className="dot" style={{ background: STATUS[status].color }} /></button>
-          <div className="seg">
-            <button className={mode === 'cards' ? 'on' : ''} onClick={() => { setM('cards'); setOpen({}); }}>▦ Fichas</button>
-            <button className={mode === 'reading' ? 'on' : ''} onClick={() => { setM('reading'); setOpen({}); }}>▤ Lectura</button>
-          </div>
-          <details className="cp-menu">
-            <summary className="icon-btn" title="Más acciones">⋯</summary>
-            <div className="cp-menu-pop">
-              <button onClick={() => up({ kind: c.kind === 'main' ? 'secondary' : 'main' })}>Convertir en {c.kind === 'main' ? 'secundario' : 'principal'}</button>
-              <button onClick={async () => { const id = await duplicateCharacter(c.id); nav(`/p/${pid}/personajes/${id}`); }}>⧉ Duplicar</button>
-              <button className="danger" onClick={async () => {
-                if (!confirm(`¿Mover a «${c.name}» a la papelera? Se quitará de las escenas y relaciones (se recupera todo al restaurarlo).`)) return;
-                await trashCharacter(c.id);
-                nav(`/p/${pid}/personajes`);
-              }}>Eliminar</button>
-            </div>
-          </details>
+          <StatusButton value={c.status} onChange={(status) => up({ status })} />
+          <ViewToggle mode={mode} onChange={(m) => { setM(m); setOpen({}); }} />
+          <SheetMenu items={[
+            { label: `Convertir en ${c.kind === 'main' ? 'secundario' : 'principal'}`, onClick: () => up({ kind: c.kind === 'main' ? 'secondary' : 'main' }) },
+            { label: '⧉ Duplicar', onClick: async () => { const id = await duplicateCharacter(c.id); nav(`/p/${pid}/personajes/${id}`); } },
+            { label: 'Eliminar', danger: true, onClick: async () => {
+              if (!confirm(`¿Mover a «${c.name}» a la papelera? Se quitará de las escenas y relaciones (se recupera todo al restaurarlo).`)) return;
+              await trashCharacter(c.id);
+              nav(`/p/${pid}/personajes`);
+            } },
+          ]} />
         </header>
 
         <div className="cp-layout">
@@ -108,11 +86,7 @@ export default function CharacterDetail() {
               {c.group && <span className="cp-group"><i className="dot" style={{ background: c.color || 'var(--accent)' }} />{c.group}</span>}
               <span className="small muted">{c.kind === 'main' ? 'Principal' : 'Secundario'}{c.role && ` · ${c.role}`}</span>
             </div>
-            <figure className="cp-profile" onClick={() => !profile && picker.current?.click()}>
-              {profile ? <img src={profile.data} alt="" /> : <div className="cp-profile-empty">＋<br /><span className="small">Añadir imagen</span></div>}
-              <figcaption>Imagen de perfil</figcaption>
-            </figure>
-            <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { addProfile(e.target.files?.[0]); e.target.value = ''; }} />
+            <ProfileImage images={c.images} onChange={(images) => up({ images })} onOpen={showImages} />
             {c.summary && !showData && <p className="cp-summary">{c.summary}</p>}
 
             <div className="cp-box">
@@ -128,26 +102,7 @@ export default function CharacterDetail() {
               )}
             </div>
 
-            <div className="cp-box">
-              <div className="cp-box-head"><span className="grow">Acontecimientos</span><span className="badge">{myEvents.length}</span><button className="icon-btn" title="Añadir acontecimiento" onClick={() => setNewEv({ time: '', title: '' })}>＋</button></div>
-              <div className="cp-events">
-                {myEvents.map((e) => (
-                  <div key={e.id} className="cp-ev" style={{ borderLeftColor: e.color }}>
-                    <div className="small muted">{fmtDate(e.time)}</div>
-                    <div>{e.title}</div>
-                    <button className="icon-btn" title="Quitar" onClick={() => confirm('¿Eliminar este acontecimiento?') && trashEvent(e.id)}>×</button>
-                  </div>
-                ))}
-                {!myEvents.length && !newEv && <p className="small muted">Nacimiento, pérdidas, encuentros… Aparecerán también en la línea temporal.</p>}
-                {newEv && (
-                  <div className="cp-ev-new">
-                    <input type="date" value={newEv.time.slice(0, 10)} onChange={(e) => setNewEv({ ...newEv, time: e.target.value ? e.target.value + 'T00:00' : '' })} />
-                    <input autoFocus placeholder="¿Qué ocurre?" value={newEv.title} onChange={(e) => setNewEv({ ...newEv, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveEvent(); if (e.key === 'Escape') setNewEv(null); }} />
-                    <div className="row tight"><span className="grow" /><button className="btn small" onClick={() => setNewEv(null)}>Cancelar</button><button className="btn small primary" onClick={saveEvent}>Añadir</button></div>
-                  </div>
-                )}
-              </div>
-            </div>
+            <EventsBox pid={pid} field="characterIds" id={c.id} color={c.color} />
           </aside>
 
           <main className="cp-main">
@@ -184,14 +139,14 @@ export default function CharacterDetail() {
             {extra.map((x) => {
               const o = open[x.key] ?? false;
               return (
-                <section key={x.key} className={'cp-panel' + (o ? ' open' : '')}>
+                <section key={x.key} id={'cp-' + x.key} className={'cp-panel' + (o ? ' open' : '')}>
                   <button className="cp-panel-head" onClick={() => setOpen({ ...open, [x.key]: !o })}>
                     <span className="cp-ico">{SECTION_ICON[x.key]}</span>
                     <h2 className="grow">{x.title}</h2>
                     {x.n >= 0 && <span className="small muted">{x.n}</span>}
                     <span className="cp-chev">{o ? '▴' : '▾'}</span>
                   </button>
-                  {o && <div className="cp-panel-body">{x.key === 'images' ? <ImageGallery images={c.images} onChange={(images) => up({ images })} /> : <ScenesOf pid={pid} field="characterIds" id={c.id} />}</div>}
+                  {o && <div className="cp-panel-body">{x.key === 'images' ? <ImageGallery images={c.images} onChange={(images) => up({ images })} readOnly={mode === 'reading'} /> : <ScenesOf pid={pid} field="characterIds" id={c.id} />}</div>}
                 </section>
               );
             })}

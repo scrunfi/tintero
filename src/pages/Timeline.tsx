@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type TimelineEvent } from '../db';
-import { useChapters, useCharacters, useParts, usePid, usePlaces, useScenes, useStrands } from '../hooks';
+import { useChapters, useCharacters, useParts, usePid, usePlaces, useScenes, useStrands, useThings } from '../hooks';
 import { sortManuscript } from '../lib/data';
 import { PALETTE, STATUS } from '../lib/constants';
 import { uid } from '../lib/util';
@@ -64,7 +64,7 @@ export default function Timeline() {
   const undated = filtered.filter((s) => !s.time);
   const items = [
     ...dated.map((s) => ({ kind: 'scene' as const, time: s.time, s })),
-    ...(fs || fl || what === 'escenas' ? [] : events.filter((e) => !fc || e.characterIds?.includes(fc)).map((e) => ({ kind: 'event' as const, time: e.time, e }))),
+    ...(fs || what === 'escenas' ? [] : events.filter((e) => (!fc || e.characterIds?.includes(fc)) && (!fl || e.elementIds?.includes(fl))).map((e) => ({ kind: 'event' as const, time: e.time, e }))),
   ].sort((a, b) => a.time.localeCompare(b.time));
 
   return (
@@ -149,7 +149,11 @@ export default function Timeline() {
 function EventModal({ ev, onClose }: { ev: TimelineEvent; onClose: () => void }) {
   const [v, setV] = useState(ev);
   const chars = useCharacters(ev.projectId);
+  const places = usePlaces(ev.projectId);
+  const things = useThings(ev.projectId);
   const sel = v.characterIds ?? [];
+  const selE = v.elementIds ?? [];
+  const onStyle = { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' };
   const save = async () => {
     if (!v.title.trim() || !v.time) return alert('Indica un título y una fecha.');
     await db.events.put({ ...v, id: v.id || uid() });
@@ -164,6 +168,11 @@ function EventModal({ ev, onClose }: { ev: TimelineEvent; onClose: () => void })
       <div className="field"><span>Personajes implicados (aparece en su ficha)</span>
         <div className="chips">{chars.map((c) => <button key={c.id} type="button" className={'chip mini' + (sel.includes(c.id) ? ' on' : '')} style={sel.includes(c.id) ? { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' } : undefined} onClick={() => setV({ ...v, characterIds: sel.includes(c.id) ? sel.filter((x) => x !== c.id) : [...sel, c.id] })}>{c.name}</button>)}</div>
       </div>
+      {places.length + things.length > 0 && (
+        <div className="field"><span>Lugares y objetos implicados</span>
+          <div className="chips">{[...places.map((x) => ({ ...x, ico: '⌂' })), ...things.map((x) => ({ ...x, ico: '◆' }))].map((x) => <button key={x.id} type="button" className="chip mini" style={selE.includes(x.id) ? onStyle : undefined} onClick={() => setV({ ...v, elementIds: selE.includes(x.id) ? selE.filter((y) => y !== x.id) : [...selE, x.id] })}>{x.ico} {x.name}</button>)}</div>
+        </div>
+      )}
       <div className="field"><span>Color</span><ColorPicker value={v.color} palette={PALETTE} onChange={(color) => setV({ ...v, color })} /></div>
     </Modal>
   );
