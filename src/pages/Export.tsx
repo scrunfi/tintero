@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { db, type CompileSettings } from '../db';
+import { db, type BookMatter, type CompileSettings } from '../db';
+import { TextField } from '../components/ui';
 import { useChapters, useParts, usePid, useProject, useScenes } from '../hooks';
 import { sortManuscript } from '../lib/data';
 import { DEFAULT_COMPILE } from '../lib/constants';
@@ -33,7 +34,7 @@ export default function ExportPage() {
     if (!p) return;
     const t = setTimeout(() => compile(pid, s, ids).then((c) => setPreview(fullHtml(c, s))), 300);
     return () => clearTimeout(t);
-  }, [JSON.stringify(s), JSON.stringify(ids), scenes, p?.title, p?.author, p?.subtitle]);
+  }, [JSON.stringify(s), JSON.stringify(ids), scenes, p?.title, p?.author, p?.subtitle, JSON.stringify(p?.matter ?? {})]);
 
   if (!p) return null;
   const set = (patch: Partial<CompileSettings>) => db.projects.update(pid, { compile: { ...s, ...patch } });
@@ -75,12 +76,17 @@ export default function ExportPage() {
             <label className="check"><input type="checkbox" checked={s.onlyIncluded} onChange={(e) => set({ onlyIncluded: e.target.checked })} /> Omitir escenas marcadas como «no incluir»</label>
             <div className="grid3 tight">
               <label className="field"><span>Tipografía</span>
-                <select value={s.font} onChange={(e) => set({ font: e.target.value })}>{['Literata', 'EB Garamond', 'Times New Roman', 'Georgia', 'Courier Prime', 'Arial'].map((f) => <option key={f}>{f}</option>)}</select>
+                <select value={s.font} onChange={(e) => set({ font: e.target.value })}>{['Literata', 'EB Garamond', 'Times New Roman', 'Georgia', 'Courier Prime', 'Arial', 'Atkinson Hyperlegible'].map((f) => <option key={f}>{f}</option>)}</select>
               </label>
               <label className="field"><span>Tamaño (pt)</span><input type="number" min={8} max={20} value={s.fontSize} onChange={(e) => set({ fontSize: +e.target.value })} /></label>
               <label className="field"><span>Interlineado</span><input type="number" min={1} max={3} step={0.1} value={s.lineHeight} onChange={(e) => set({ lineHeight: +e.target.value })} /></label>
             </div>
-            <button className="link small" onClick={() => set({ font: 'Courier Prime', fontSize: 12, lineHeight: 2, chapterNumbering: 'arabic', titlePage: true })}>Usar formato de manuscrito estándar (Courier 12, doble espacio)</button>
+            <div className="row tight wrap">
+              <button className="link small" onClick={() => set({ font: 'Courier Prime', fontSize: 12, lineHeight: 2, chapterNumbering: 'arabic', titlePage: true })}>Manuscrito estándar (Courier 12, doble espacio)</button>
+              <button className="link small" title="Lo que suelen pedir editoriales, agencias y concursos en español" onClick={() => set({ font: 'Times New Roman', fontSize: 12, lineHeight: 1.5, chapterNumbering: 'arabic', titlePage: true, sceneSeparator: '* * *' })}>Envío a editorial o concurso (Times 12, interlineado 1,5)</button>
+            </div>
+
+            <MatterEditor pid={pid} m={p.matter || {}} />
 
             <h4>Capítulos a incluir</h4>
             <div className="row tight"><button className="link small" onClick={() => setSel(null)}>Todos</button><button className="link small" onClick={() => setSel([])}>Ninguno</button></div>
@@ -106,5 +112,37 @@ export default function ExportPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Páginas alrededor de la novela: se incluyen en todas las exportaciones si tienen texto. */
+function MatterEditor({ pid, m }: { pid: string; m: BookMatter }) {
+  const set = (patch: Partial<BookMatter>) => db.projects.update(pid, { matter: { ...m, ...patch }, updatedAt: Date.now() });
+  const filled = [m.otherBooks, m.dedication, m.epigraph, m.authorNote, m.acknowledgments, m.aboutAuthor].filter((x) => x?.trim()).length;
+  const where = (k: 'otherBooksAtEnd' | 'authorNoteAtEnd' | 'acknowledgmentsAtEnd', def: boolean) => (
+    <select className="small" value={(m[k] ?? def) ? 'fin' : 'inicio'} onChange={(e) => set({ [k]: e.target.value === 'fin' })}>
+      <option value="inicio">al principio</option><option value="fin">al final</option>
+    </select>
+  );
+  return (
+    <details className="matter-box">
+      <summary><h4 style={{ display: 'inline' }}>Páginas de cortesía</h4> <span className="small muted">{filled ? `${filled} con texto` : 'dedicatoria, epígrafe, agradecimientos…'}</span></summary>
+      <p className="small muted">Se añaden a todas las exportaciones. Las que dejes vacías no aparecen. Separa los párrafos con una línea en blanco.</p>
+      <TextField label="Dedicatoria" multiline value={m.dedication ?? ''} placeholder="A quien…" onSave={(dedication) => set({ dedication })} />
+      <TextField label="Epígrafe (cita y autor)" multiline value={m.epigraph ?? ''} placeholder="«Cita» — Autor, Obra" onSave={(epigraph) => set({ epigraph })} />
+      <div className="row tight"><span className="small grow">Otros libros del autor/a</span>{where('otherBooksAtEnd', false)}</div>
+      <TextField label="" multiline value={m.otherBooks ?? ''} placeholder="Un título por línea" onSave={(otherBooks) => set({ otherBooks })} />
+      <div className="row tight"><span className="small grow">Nota del autor/a</span>{where('authorNoteAtEnd', false)}</div>
+      <div className="grid2 tight">
+        <TextField label="Título de la nota" value={m.authorNoteTitle ?? ''} placeholder="Nota del autor" onSave={(authorNoteTitle) => set({ authorNoteTitle })} />
+      </div>
+      <TextField label="" multiline value={m.authorNote ?? ''} onSave={(authorNote) => set({ authorNote })} />
+      <div className="row tight"><span className="small grow">Agradecimientos</span>{where('acknowledgmentsAtEnd', true)}</div>
+      <TextField label="" multiline value={m.acknowledgments ?? ''} onSave={(acknowledgments) => set({ acknowledgments })} />
+      <div className="grid2 tight">
+        <TextField label="Título de la biografía (al final)" value={m.aboutAuthorTitle ?? ''} placeholder="Sobre el autor" onSave={(aboutAuthorTitle) => set({ aboutAuthorTitle })} />
+      </div>
+      <TextField label="Sobre el autor/a" multiline value={m.aboutAuthor ?? ''} onSave={(aboutAuthor) => set({ aboutAuthor })} />
+    </details>
   );
 }

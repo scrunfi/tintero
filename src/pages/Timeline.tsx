@@ -16,6 +16,30 @@ const fmt = (t: string) => {
   return d.toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
+const dayKey = (t: string) => t.slice(0, 10);
+const fmtDayHead = (k: string) => {
+  const d = new Date(k + 'T00:00');
+  if (isNaN(+d)) return k;
+  const s = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return s[0].toUpperCase() + s.slice(1);
+};
+const fmtHour = (t: string) => (/T\d{2}:\d{2}/.test(t) ? t.slice(11, 16) : '');
+const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
+
+/** Tiempo entre dos días, en palabras: «8 días», «3 meses y 4 días», «6 años y 2 meses». */
+export function gapText(a: string, b: string) {
+  const d1 = new Date(a + 'T00:00'), d2 = new Date(b + 'T00:00');
+  if (isNaN(+d1) || isNaN(+d2)) return '';
+  let y = d2.getFullYear() - d1.getFullYear();
+  let m = d2.getMonth() - d1.getMonth();
+  let d = d2.getDate() - d1.getDate();
+  if (d < 0) { m--; d += new Date(d2.getFullYear(), d2.getMonth(), 0).getDate(); }
+  if (m < 0) { y--; m += 12; }
+  const parts = y > 0 ? [y && plural(y, 'año', 'años'), m && plural(m, 'mes', 'meses')] : [m && plural(m, 'mes', 'meses'), d && plural(d, 'día', 'días')];
+  const list = parts.filter(Boolean) as string[];
+  return list.join(' y ');
+}
+
 export default function Timeline() {
   const pid = usePid();
   const scenes = useScenes(pid);
@@ -28,17 +52,19 @@ export default function Timeline() {
   const [fc, setFc] = useState('');
   const [fs, setFs] = useState('');
   const [fl, setFl] = useState('');
+  const [povOnly, setPovOnly] = useState(false);
+  const [what, setWhat] = useState<'todo' | 'escenas' | 'acontecimientos'>('todo');
   const [edit, setEdit] = useState<TimelineEvent | null>(null);
 
   const flat = sortManuscript(parts, chapters, scenes).flatMap((x) => x.scenes);
   const pos = new Map(flat.map((s, i) => [s.id, i + 1]));
   const chName = new Map(chapters.map((c) => [c.id, c.title]));
-  const filtered = flat.filter((s) => (!fc || s.characterIds.includes(fc) || s.povId === fc) && (!fs || s.strandIds.includes(fs)) && (!fl || s.locationIds.includes(fl)));
+  const filtered = what === 'acontecimientos' ? [] : flat.filter((s) => (!fc || (povOnly ? s.povId === fc : s.characterIds.includes(fc) || s.povId === fc)) && (!fs || s.strandIds.includes(fs)) && (!fl || s.locationIds.includes(fl)));
   const dated = filtered.filter((s) => s.time);
   const undated = filtered.filter((s) => !s.time);
   const items = [
     ...dated.map((s) => ({ kind: 'scene' as const, time: s.time, s })),
-    ...(fc || fs || fl ? [] : events.map((e) => ({ kind: 'event' as const, time: e.time, e }))),
+    ...(fc || fs || fl || what === 'escenas' ? [] : events.map((e) => ({ kind: 'event' as const, time: e.time, e }))),
   ].sort((a, b) => a.time.localeCompare(b.time));
 
   return (
@@ -53,18 +79,35 @@ export default function Timeline() {
           <select value={fc} onChange={(e) => setFc(e.target.value)}><option value="">Todos los personajes</option>{chars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <select value={fs} onChange={(e) => setFs(e.target.value)}><option value="">Todos los hilos</option>{strands.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <select value={fl} onChange={(e) => setFl(e.target.value)}><option value="">Todos los lugares</option>{places.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          {fc && <label className="check small" title="Solo las escenas contadas desde su punto de vista"><input type="checkbox" checked={povOnly} onChange={(e) => setPovOnly(e.target.checked)} /> Solo su punto de vista</label>}
+          <div className="seg">
+            <button className={what === 'todo' ? 'on' : ''} onClick={() => setWhat('todo')}>Todo</button>
+            <button className={what === 'escenas' ? 'on' : ''} onClick={() => setWhat('escenas')}>Escenas</button>
+            <button className={what === 'acontecimientos' ? 'on' : ''} onClick={() => setWhat('acontecimientos')}>Acontecimientos</button>
+          </div>
+          <span className="small muted">{items.length} {items.length === 1 ? 'elemento' : 'elementos'} con fecha</span>
         </div>
         {items.length === 0 && <p className="muted">Ninguna escena tiene fecha todavía. Asígnala abajo o desde el panel de detalles de cada escena.</p>}
         <div className="timeline">
-          {items.map((it) => it.kind === 'scene' ? (
+          {items.map((it, i) => {
+            const k = dayKey(it.time);
+            const prevK = i > 0 ? dayKey(items[i - 1].time) : '';
+            const head = k !== prevK ? (
+              <div key={'d' + k + i} className="tl-day">
+                {prevK && (() => { const g = gapText(prevK, k); const big = g && g !== '1 día'; return big ? <div className="tl-gap">⋮ {g} después</div> : null; })()}
+                <div className="tl-day-head">{fmtDayHead(k)}</div>
+              </div>
+            ) : null;
+            return [head, it.kind === 'scene' ? (
             <div key={it.s.id} className="tl-item">
-              <div className="tl-date">{fmt(it.s.time)}{it.s.timeEnd && <div className="small muted">hasta {fmt(it.s.timeEnd)}</div>}</div>
+              <div className="tl-date">{fmtHour(it.s.time) || fmt(it.s.time)}{it.s.timeEnd && <div className="small muted">hasta {dayKey(it.s.timeEnd) === k ? fmtHour(it.s.timeEnd) : fmt(it.s.timeEnd)}</div>}</div>
               <div className="tl-dot" style={{ background: STATUS[it.s.status].color }} />
               <Link to={`/p/${pid}/escena/${it.s.id}`} className="tl-card">
                 <div className="row tight"><span className="badge">#{pos.get(it.s.id)}</span><strong className="grow">{it.s.title}</strong></div>
                 <div className="small muted">{chName.get(it.s.chapterId)}{it.s.povId && ` · PDV: ${chars.find((c) => c.id === it.s.povId)?.name ?? ''}`}</div>
                 {it.s.synopsis && <div className="small">{it.s.synopsis}</div>}
                 <div className="row tight wrap">
+                  {it.s.locationIds.map((id) => { const pl = places.find((x) => x.id === id); return pl ? <span key={id} className="chip mini">⌂ {pl.name}</span> : null; })}
                   {it.s.strandIds.map((id) => { const st = strands.find((x) => x.id === id); return st ? <span key={id} className="chip mini" style={{ borderColor: st.color }}><i className="dot" style={{ background: st.color }} />{st.name}</span> : null; })}
                   {it.s.characterIds.map((id) => { const c = chars.find((x) => x.id === id); return c ? <span key={id} className="chip mini">{c.name}</span> : null; })}
                 </div>
@@ -72,14 +115,15 @@ export default function Timeline() {
             </div>
           ) : (
             <div key={it.e.id} className="tl-item event">
-              <div className="tl-date">{fmt(it.e.time)}</div>
+              <div className="tl-date">{fmtHour(it.e.time) || fmt(it.e.time)}</div>
               <div className="tl-dot diamond" style={{ background: it.e.color }} />
               <div className="tl-card ev" style={{ borderLeftColor: it.e.color }} onClick={() => setEdit(it.e)}>
                 <strong>{it.e.title}</strong>
                 {it.e.description && <div className="small">{it.e.description}</div>}
               </div>
             </div>
-          ))}
+          )];
+          })}
         </div>
         {undated.length > 0 && (
           <>

@@ -5,6 +5,8 @@ import { addCharacter, reorder } from '../lib/data';
 import { generateName } from '../lib/names';
 import { Empty, PromptModal, useDragList } from '../components/ui';
 import type { Character, Scene } from '../db';
+import ReadingView, { characterItem, useCharacterSections } from '../components/ReadingView';
+import { useViewMode, ViewToggle } from './Elements';
 
 export default function Characters() {
   const pid = usePid();
@@ -14,6 +16,8 @@ export default function Characters() {
   const [adding, setAdding] = useState<null | 'main' | 'secondary'>(null);
   const [filter, setFilter] = useState('');
   const [group, setGroup] = useState('');
+  const [mode, setMode] = useViewMode('personajes');
+  const { sections, custom } = useCharacterSections(pid);
   const groups = [...new Set(chars.map((c) => c.group).filter(Boolean))];
   const match = (c: Character) => (!filter || (c.name + ' ' + c.aka + ' ' + c.role).toLowerCase().includes(filter.toLowerCase())) && (!group || c.group === group);
 
@@ -23,10 +27,15 @@ export default function Characters() {
         <div className="row wrap"><h1 className="grow">Personajes</h1>
           <input className="search" placeholder="Filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           {groups.length > 0 && <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="">Todos los grupos</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>}
+          <ViewToggle mode={mode} setMode={setMode} />
         </div>
         <p className="hint">Los personajes principales tienen una ficha completa en forma de entrevista; los secundarios, una descripción libre.</p>
-        <Section kind="main" title="Personajes principales" chars={chars} scenes={scenes} match={match} onAdd={() => setAdding('main')} />
-        <Section kind="secondary" title="Personajes secundarios" chars={chars} scenes={scenes} match={match} onAdd={() => setAdding('secondary')} />
+        {mode === 'lectura' ? (
+          <ReadingView base={`/p/${pid}/personajes`} items={[...chars.filter((c) => c.kind === 'main'), ...chars.filter((c) => c.kind === 'secondary')].filter(match).map((c) => characterItem(c, sections, custom))} empty="No hay personajes." />
+        ) : <>
+          <Section kind="main" title="Personajes principales" chars={chars} scenes={scenes} match={match} onAdd={() => setAdding('main')} />
+          <Section kind="secondary" title="Personajes secundarios" chars={chars} scenes={scenes} match={match} onAdd={() => setAdding('secondary')} />
+        </>}
       </div>
       {adding && (
         <PromptModal title={adding === 'main' ? 'Nuevo personaje principal' : 'Nuevo personaje secundario'} label="Nombre" onClose={() => setAdding(null)}

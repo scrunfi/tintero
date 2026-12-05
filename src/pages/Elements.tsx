@@ -4,6 +4,25 @@ import { usePid, usePlaces, useScenes, useThings } from '../hooks';
 import { addElement, reorder } from '../lib/data';
 import { stripHtml } from '../lib/util';
 import { Empty, PromptModal, useDragList } from '../components/ui';
+import ReadingView, { elementItem } from '../components/ReadingView';
+
+export type ViewMode = 'tarjetas' | 'lectura';
+
+/** Modo de vista (tarjetas o lectura) recordado por página. */
+export function useViewMode(key: string) {
+  const [mode, setMode] = useState<ViewMode>(() => (localStorage.getItem('tintero.view.' + key) as ViewMode) || 'tarjetas');
+  const set = (m: ViewMode) => { setMode(m); try { localStorage.setItem('tintero.view.' + key, m); } catch { /* */ } };
+  return [mode, set] as const;
+}
+
+export function ViewToggle({ mode, setMode }: { mode: ViewMode; setMode: (m: ViewMode) => void }) {
+  return (
+    <div className="seg" title="Tarjetas o un único documento para leer">
+      <button className={mode === 'tarjetas' ? 'on' : ''} onClick={() => setMode('tarjetas')}>▦ Tarjetas</button>
+      <button className={mode === 'lectura' ? 'on' : ''} onClick={() => setMode('lectura')}>☰ Lectura</button>
+    </div>
+  );
+}
 
 export default function Elements({ kind }: { kind: 'places' | 'things' }) {
   const pid = usePid();
@@ -13,6 +32,7 @@ export default function Elements({ kind }: { kind: 'places' | 'things' }) {
   const nav = useNavigate();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState('');
+  const [mode, setMode] = useViewMode(kind);
   const list: any[] = kind === 'places' ? places : things;
   const field = kind === 'places' ? 'locationIds' : 'objectIds';
   const drag = useDragList(list.map((x) => x.id), (ids) => reorder(kind, ids));
@@ -26,11 +46,13 @@ export default function Elements({ kind }: { kind: 'places' | 'things' }) {
         <div className="row wrap">
           <h1 className="grow">{title}</h1>
           <input className="search" placeholder="Filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <ViewToggle mode={mode} setMode={setMode} />
           <button className="btn primary" onClick={() => setAdding(true)}>＋ Nuevo {kind === 'places' ? 'lugar' : 'objeto'}</button>
         </div>
         <p className="hint">{kind === 'places' ? 'Los escenarios donde transcurre la historia: países, ciudades, casas, habitaciones…' : 'Objetos relevantes para la trama: un arma, una carta, una joya, un mapa…'}</p>
         {list.length === 0 && <Empty>No hay {title.toLowerCase()} todavía.</Empty>}
-        {groups.map((g) => (
+        {mode === 'lectura' && <ReadingView base={`/p/${pid}/${kind === 'places' ? 'lugares' : 'objetos'}`} items={groups.flatMap((g) => shown.filter((x) => (x.group || '') === g)).map(elementItem)} />}
+        {mode === 'tarjetas' && groups.map((g) => (
           <section key={g}>
             {groups.length > 1 && <h3>{g || 'Sin grupo'}</h3>}
             <div className="card-grid">

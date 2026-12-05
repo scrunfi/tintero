@@ -9,7 +9,7 @@ export function newProject(p: Partial<Project>): Project {
     id: uid(), title: 'Nuevo proyecto', subtitle: '', author: '', language: 'es', genre: '',
     createdAt: now, updatedAt: now, premise: '', fabula: '', setting: '', notes: '',
     wordGoal: 80000, dailyGoal: 500, deadline: '', labels: DEFAULT_LABELS.map((l) => ({ ...l })),
-    customQuestions: {}, extraSections: [], relationLayout: {}, compile: { ...DEFAULT_COMPILE },
+    customQuestions: {}, extraSections: [], relationLayout: {}, compile: { ...DEFAULT_COMPILE }, smartQuotes: true,
     ...p,
   };
 }

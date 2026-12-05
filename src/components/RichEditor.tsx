@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import { Mark, Extension, mergeAttributes, textInputRule } from '@tiptap/core';
+import { Mark, Extension, InputRule, mergeAttributes, textInputRule } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
@@ -38,6 +38,36 @@ const SpanishTypography = Extension.create({
       textInputRule({ find: /<<$/, replace: '«' }),
       textInputRule({ find: />>$/, replace: '»' }),
       textInputRule({ find: /\.\.\.$/, replace: '…' }),
+    ];
+  },
+});
+
+/**
+ * Comillas tipográficas españolas al escribir: " abre « (tras espacio, inicio o signo de apertura)
+ * y cierra » en otro caso; ' se convierte en apóstrofo ’. Retroceso justo después lo deshace.
+ */
+const SmartQuotes = Extension.create<{ get: () => boolean }>({
+  name: 'smartQuotes',
+  addOptions() { return { get: () => false }; },
+  addInputRules() {
+    const get = this.options.get;
+    const opensAfter = /[\s([{«“‘—– ]/;
+    return [
+      new InputRule({
+        find: /"$/,
+        handler: ({ state, range }) => {
+          if (!get()) return null;
+          const before = state.doc.textBetween(Math.max(range.from - 1, 0), range.from, '\n', '\n');
+          state.tr.insertText(!before || opensAfter.test(before) ? '«' : '»', range.from, range.to);
+        },
+      }),
+      new InputRule({
+        find: /'$/,
+        handler: ({ state, range }) => {
+          if (!get()) return null;
+          state.tr.insertText('’', range.from, range.to);
+        },
+      }),
     ];
   },
 });
@@ -100,9 +130,13 @@ interface Props {
   extraTools?: React.ReactNode;
   autofocus?: boolean;
   styleCheck?: StyleOptions;
+  /** Comillas tipográficas automáticas (« » y ’). */
+  smartQuotes?: boolean;
 }
 
-export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí…', toolbar = 'basic', spellcheck = true, className = '', typewriter, paragraphFocus, onEditor, onWords, onChangeTick, readOnly, extraTools, autofocus, styleCheck }: Props) {
+export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí…', toolbar = 'basic', spellcheck = true, className = '', typewriter, paragraphFocus, onEditor, onWords, onChangeTick, readOnly, extraTools, autofocus, styleCheck, smartQuotes }: Props) {
+  const quotesRef = useRef(!!smartQuotes);
+  quotesRef.current = !!smartQuotes;
   const styleRef = useRef(styleCheck);
   styleRef.current = styleCheck;
   const saveRef = useRef(onSave);
@@ -129,6 +163,7 @@ export default function RichEditor({ value, onSave, placeholder = 'Escribe aquí
       Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
       CommentMark,
       SpanishTypography,
+      SmartQuotes.configure({ get: () => quotesRef.current }),
       StyleCheck.configure({ get: () => styleRef.current ?? { enabled: false, adverbs: false, weak: false, repeats: false, long: false } }),
     ],
     content: prepare(value),

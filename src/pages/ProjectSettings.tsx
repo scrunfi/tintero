@@ -41,6 +41,7 @@ export default function ProjectSettings() {
               </select>
             </label>
           </div>
+          <label className="check"><input type="checkbox" checked={!!p.smartQuotes} onChange={(e) => up({ smartQuotes: e.target.checked })} /> Comillas tipográficas automáticas al escribir: <code>"</code> se convierte en « o », y <code>'</code> en ’ (pulsa Retroceso justo después para dejar la comilla recta)</label>
         </section>
 
         <section className="card">

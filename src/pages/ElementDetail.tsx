@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { usePid } from '../hooks';
 import { trashElement } from '../lib/trash';
+import { duplicateElement } from '../lib/duplicate';
 import RichEditor from '../components/RichEditor';
 import { EditableTitle, ImageGallery, TextField } from '../components/ui';
 import { ScenesOf } from './CharacterDetail';
@@ -25,6 +26,7 @@ export default function ElementDetail({ kind }: { kind: 'places' | 'things' }) {
         <Link to={`/p/${pid}/${route}`} className="crumb">‹ {kind === 'places' ? 'Lugares' : 'Objetos'}</Link>
         <div className="row">
           <EditableTitle value={el.name} onSave={(name) => up({ name })} className="h1 grow" />
+          <button className="btn" title="Crea una copia con toda la ficha" onClick={async () => { const id = await duplicateElement(kind, el.id); nav(`/p/${pid}/${route}/${id}`); }}>⧉ Duplicar</button>
           <button className="btn danger" onClick={async () => {
             if (!confirm(`¿Mover «${el.name}» a la papelera?`)) return;
             await trashElement(kind, el.id);

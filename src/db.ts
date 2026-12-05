@@ -16,6 +16,24 @@ export interface CompileSettings {
   onlyIncluded: boolean;
 }
 
+/** Páginas alrededor de la novela, compartidas por todas las exportaciones. */
+export interface BookMatter {
+  otherBooks?: string;
+  dedication?: string;
+  epigraph?: string;
+  authorNote?: string;
+  /** Título de la nota (por defecto «Nota del autor»). */
+  authorNoteTitle?: string;
+  acknowledgments?: string;
+  aboutAuthor?: string;
+  /** Título de la biografía (por defecto «Sobre el autor»). */
+  aboutAuthorTitle?: string;
+  /** Dónde van «Otros libros», «Nota del autor» y «Agradecimientos». */
+  otherBooksAtEnd?: boolean;
+  authorNoteAtEnd?: boolean;
+  acknowledgmentsAtEnd?: boolean;
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -38,6 +56,12 @@ export interface Project {
   relationLayout: Record<string, { x: number; y: number }>;
   compile: CompileSettings;
   cover?: string;
+  /** Comillas tipográficas automáticas al escribir (« » y ’). Ausente en proyectos antiguos: desactivadas. */
+  smartQuotes?: boolean;
+  /** Páginas de cortesía del libro exportado (HTML). */
+  matter?: BookMatter;
+  /** Si es true, el panel de bienvenida del proyecto ya se cerró. */
+  welcomeDone?: boolean;
   /** Si está en la papelera: cuándo se borró. */
   deletedAt?: number;
 }

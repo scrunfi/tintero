@@ -9,6 +9,7 @@ import { STATUS } from '../lib/constants';
 import { fmtNum, uid } from '../lib/util';
 import RichEditor from '../components/RichEditor';
 import { AdvancedMenu, EditableTitle, Empty, useDragList } from '../components/ui';
+import { duplicateChapter } from '../lib/duplicate';
 import { ConvertModal } from '../components/Convert';
 
 type View = 'corcho' | 'lista' | 'esquema';
@@ -69,6 +70,7 @@ export default function ChapterDetail() {
           <span className="muted small">{scenes.length} escenas · {fmtNum(words)} palabras</span>
           <Link className="btn" to={`/p/${pid}/manuscrito?cap=${ch.id}`}>📖 Leer capítulo</Link>
           <AdvancedMenu items={[{ label: '⇄ Convertir en parte o escena…', title: 'Por si lo creaste en el nivel equivocado', onClick: () => setConvert({ kind: 'chapter', id: ch.id }) }]} />
+          <button className="btn" title="Crea una copia del capítulo con todas sus escenas, justo después de este" onClick={async () => { const id = await duplicateChapter(ch.id); nav(`/p/${pid}/capitulos/${id}`); }}>⧉ Duplicar</button>
           <button className="btn danger" onClick={async () => { if (confirm(`¿Mover el capítulo «${ch.title}» y todas sus escenas a la papelera?`)) { await trashChapter(ch.id); nav(`/p/${pid}/capitulos`); } }}>Eliminar</button>
         </div>
         <div className="tabs">

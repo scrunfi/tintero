@@ -31,7 +31,7 @@ export default function Relations() {
   const [showSecondary, setShowSecondary] = useState(true);
   const [edit, setEdit] = useState<Relation | null>(null);
   const { s } = useSettings();
-  const dark = s.theme === 'oscuro' || s.theme === 'noche';
+  const dark = s.theme === 'oscuro' || s.theme === 'noche' || s.theme === 'grafito';
 
   const visible = chars.filter((c) => showSecondary || c.kind === 'main');
   const layout = p?.relationLayout || {};

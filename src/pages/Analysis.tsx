@@ -4,10 +4,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Character, type Scene, type Strand } from '../db';
 import { useChapters, useCharacters, useParts, usePid, usePlaces, useScenes, useStrands, useThings } from '../hooks';
 import { sortManuscript } from '../lib/data';
-import { POV_MODES, STATUS } from '../lib/constants';
+import { PALETTE, POV_MODES, STATUS } from '../lib/constants';
 import { countWords, fmtDate, fmtNum, stripHtml } from '../lib/util';
 
-type Tab = 'diagnostico' | 'ritmo' | 'versiones' | 'tension' | 'longitud' | 'personajes' | 'lugares' | 'objetos' | 'hilos' | 'pdv' | 'estado' | 'texto';
+type Tab = 'grafico' | 'diagnostico' | 'ritmo' | 'versiones' | 'tension' | 'longitud' | 'personajes' | 'lugares' | 'objetos' | 'hilos' | 'pdv' | 'estado' | 'texto';
 
 const STOP = new Set('a al algo algún alguna algunas alguno algunos ante antes aquel aquella aquello así aun aunque bajo bien cada casi como con contra cual cuando de del desde donde dos durante e el él ella ellas ellos en entre era eran es esa esas ese eso esos esta estaba estaban estar este esto estos fue fueron ha había habían han hasta hay la las le les lo los más me mi mí mis mismo mucho muy nada ni no nos nosotros nuestra nuestro o os otra otro para pero poco por porque que qué quien se sea ser si sí sido sin sobre son su sus también tan tanto te ten tenía ti tiene todo todos tu tú tus un una uno unos y ya yo eso esa ese les qué cómo dónde cuál sino tras según hacia mientras'.split(' '));
 
@@ -23,7 +23,7 @@ export default function Analysis() {
   const [tab, setTab] = useState<Tab>('diagnostico');
   const ms = sortManuscript(parts, chapters, scenes);
 
-  const TABS: [Tab, string][] = [['diagnostico', 'Diagnóstico'], ['longitud', 'Longitud'], ['ritmo', 'Ritmo'], ['tension', 'Tensión'], ['personajes', 'Personajes'], ['lugares', 'Lugares'], ['objetos', 'Objetos'], ['hilos', 'Hilos narrativos'], ['pdv', 'Punto de vista'], ['estado', 'Estado'], ['texto', 'Estadísticas del texto'], ['versiones', 'Evolución']];
+  const TABS: [Tab, string][] = [['diagnostico', 'Diagnóstico'], ['longitud', 'Longitud'], ['ritmo', 'Ritmo'], ['tension', 'Tensión'], ['personajes', 'Personajes'], ['lugares', 'Lugares'], ['objetos', 'Objetos'], ['hilos', 'Hilos narrativos'], ['grafico', 'Gráfico narrativo'], ['pdv', 'Punto de vista'], ['estado', 'Estado'], ['texto', 'Estadísticas del texto'], ['versiones', 'Evolución']];
 
   return (
     <div className="page scroll-y">
@@ -40,6 +40,7 @@ export default function Analysis() {
         {tab === 'lugares' && <Matrix ms={ms} rows={places.map((c) => ({ id: c.id, name: c.name }))} has={(s, id) => s.locationIds.includes(id)} hint="Escenas de cada capítulo ambientadas en cada lugar." />}
         {tab === 'objetos' && <Matrix ms={ms} rows={things.map((c) => ({ id: c.id, name: c.name }))} has={(s, id) => s.objectIds.includes(id)} hint="Escenas de cada capítulo en las que aparece cada objeto." />}
         {tab === 'hilos' && <Matrix ms={ms} rows={strands.map((c) => ({ id: c.id, name: c.name }))} has={(s, id) => s.strandIds.includes(id)} hint="Presencia de cada hilo narrativo a lo largo de los capítulos. Detecta hilos abandonados durante muchos capítulos." />}
+        {tab === 'grafico' && <NarrativeChart ms={ms} chars={chars} places={places} things={things} strands={strands} />}
         {tab === 'pdv' && <Pov ms={ms} chars={chars} />}
         {tab === 'estado' && <StatusTab ms={ms} />}
         {tab === 'texto' && <TextStats ms={ms} pid={pid} />}
@@ -108,6 +109,73 @@ function Matrix({ ms, rows, has, hint }: { ms: MS; rows: { id: string; name: str
         </table>
       </div>
       <p className="small muted">Columnas: número de capítulo (pasa el ratón por encima para ver el título).</p>
+    </>
+  );
+}
+
+type ChartItem = { key: string; id: string; name: string; color: string; kind: string; has: (s: Scene) => boolean };
+
+/** Gráfico narrativo: sigue hasta 12 personajes, lugares, objetos o hilos a lo largo de los capítulos. */
+function NarrativeChart({ ms, chars, places, things, strands }: { ms: MS; chars: Character[]; places: { id: string; name: string }[]; things: { id: string; name: string }[]; strands: Strand[] }) {
+  const MAX = 12;
+  const all: ChartItem[] = [
+    ...chars.map((c) => ({ key: 'c' + c.id, id: c.id, name: c.name, color: c.color, kind: 'Personajes', has: (s: Scene) => s.characterIds.includes(c.id) || s.povId === c.id })),
+    ...strands.map((x) => ({ key: 'h' + x.id, id: x.id, name: x.name, color: x.color, kind: 'Hilos narrativos', has: (s: Scene) => s.strandIds.includes(x.id) })),
+    ...places.map((x) => ({ key: 'l' + x.id, id: x.id, name: x.name, color: '', kind: 'Lugares', has: (s: Scene) => s.locationIds.includes(x.id) })),
+    ...things.map((x) => ({ key: 'o' + x.id, id: x.id, name: x.name, color: '', kind: 'Objetos', has: (s: Scene) => s.objectIds.includes(x.id) })),
+  ];
+  const [sel, setSel] = useState<string[] | null>(null);
+  const chosen = sel ?? [...chars.filter((c) => c.kind === 'main'), ...chars.filter((c) => c.kind !== 'main')].slice(0, 6).map((c) => 'c' + c.id);
+  const items = chosen.map((k) => all.find((x) => x.key === k)).filter(Boolean) as ChartItem[];
+  const toggle = (k: string) => setSel(chosen.includes(k) ? chosen.filter((x) => x !== k) : chosen.length >= MAX ? chosen : [...chosen, k]);
+  if (!ms.length) return <p className="muted">No hay capítulos todavía.</p>;
+  if (!all.length) return <p className="muted">Crea personajes, lugares, objetos o hilos y asígnalos a las escenas para verlos aquí.</p>;
+  const colW = Math.max(34, Math.min(70, 900 / ms.length));
+  const rowH = 30, left = 150, top = 30;
+  const W = left + colW * ms.length + 20, H = top + rowH * Math.max(items.length, 1) + 10;
+  const groups = [...new Set(all.map((x) => x.kind))];
+  return (
+    <>
+      <p className="hint">Una línea por elemento: continua en los capítulos en los que aparece y punteada en los que no. Elige hasta {MAX}.</p>
+      <div className="chart-pick">
+        {groups.map((g) => (
+          <div key={g}><div className="small muted">{g}</div>
+            <div className="chips">
+              {all.filter((x) => x.kind === g).map((x) => {
+                const on = chosen.includes(x.key);
+                return <button key={x.key} className={'chip' + (on ? ' on' : '')} disabled={!on && chosen.length >= MAX} onClick={() => toggle(x.key)}>{x.name}</button>;
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="table-wrap">
+        <svg width={W} height={H} className="narrative-chart" role="img" aria-label="Gráfico narrativo">
+          {ms.map(({ chapter }, ci) => (
+            <g key={chapter.id}>
+              <line x1={left + colW * ci + colW / 2} x2={left + colW * ci + colW / 2} y1={top - 6} y2={H - 6} stroke="var(--border)" strokeWidth={1} />
+              <text x={left + colW * ci + colW / 2} y={top - 12} textAnchor="middle" fontSize={11} fill="var(--muted)"><title>{chapter.title}</title>{ci + 1}</text>
+            </g>
+          ))}
+          {items.map((it, ri) => {
+            const y = top + rowH * ri + rowH / 2;
+            const color = it.color || PALETTE[ri % PALETTE.length];
+            const pres = ms.map(({ scenes }) => scenes.filter(it.has).length);
+            const x = (ci: number) => left + colW * ci + colW / 2;
+            return (
+              <g key={it.key}>
+                <text x={left - 10} y={y + 4} textAnchor="end" fontSize={12} fill="var(--text)">{it.name.length > 20 ? it.name.slice(0, 19) + '…' : it.name}<title>{it.name}</title></text>
+                {pres.slice(1).map((n, i) => {
+                  const solid = n > 0 && pres[i] > 0;
+                  return <line key={i} x1={x(i)} x2={x(i + 1)} y1={y} y2={y} stroke={color} strokeWidth={solid ? 3 : 1.5} strokeDasharray={solid ? undefined : '3 4'} opacity={solid ? 1 : 0.55} />;
+                })}
+                {pres.map((n, ci) => n > 0 && <circle key={ci} cx={x(ci)} cy={y} r={Math.min(4 + n, 9)} fill={color}><title>{`${it.name} · ${ms[ci].chapter.title}: ${n} escena${n === 1 ? '' : 's'}`}</title></circle>)}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <p className="small muted">Columnas: número de capítulo. El tamaño del punto indica en cuántas escenas del capítulo aparece.</p>
     </>
   );
 }

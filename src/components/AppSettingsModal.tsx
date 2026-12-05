@@ -8,6 +8,7 @@ import { previewVoice, spanishVoices, stopReading, ttsSupported, useVoices } fro
 
 const THEMES: { id: AppSettings['theme']; name: string }[] = [
   { id: 'claro', name: 'Claro' }, { id: 'sepia', name: 'Sepia' }, { id: 'oscuro', name: 'Oscuro' }, { id: 'noche', name: 'Noche (alto contraste)' },
+  { id: 'oceano', name: 'Océano' }, { id: 'grafito', name: 'Grafito' }, { id: 'frambuesa', name: 'Frambuesa' },
 ];
 
 export default function AppSettingsModal({ onClose }: { onClose: () => void }) {

@@ -6,7 +6,36 @@ import { CHARACTER_SECTIONS } from './constants';
 import { download, safeName, stripHtml, toRoman, numberToWords, cap, escapeHtml } from './util';
 
 export interface CompiledChapter { id: string; part?: string; heading: string; scenes: { title: string; html: string }[] }
-export interface Compiled { project: Project; chapters: CompiledChapter[] }
+/** Página de cortesía: dedicatoria, epígrafe, agradecimientos… */
+export interface MatterPage { key: string; title: string; html: string; cls: 'dedication' | 'epigraph' | 'matter' }
+export interface Compiled { project: Project; chapters: CompiledChapter[]; beforeTitle: MatterPage[]; front: MatterPage[]; back: MatterPage[] }
+
+const textToParas = (t: string) => t.trim().split(/\n{2,}/).map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+
+/** Páginas alrededor de la novela según lo escrito en el proyecto (las vacías no se incluyen). */
+export function matterPages(p: Project) {
+  const m = p.matter || {};
+  const beforeTitle: MatterPage[] = [], front: MatterPage[] = [], back: MatterPage[] = [];
+  const page = (key: string, title: string, text: string | undefined, cls: MatterPage['cls'] = 'matter'): MatterPage | null =>
+    text?.trim() ? { key, title, html: textToParas(text), cls } : null;
+  const other = page('otros', p.author ? `Otros libros de ${p.author}` : 'Otros libros', m.otherBooks);
+  const ded = page('dedicatoria', '', m.dedication, 'dedication');
+  const epi = page('epigrafe', '', m.epigraph, 'epigraph');
+  const note = page('nota', m.authorNoteTitle?.trim() || 'Nota del autor', m.authorNote);
+  const ack = page('agradecimientos', 'Agradecimientos', m.acknowledgments);
+  const about = page('sobre', m.aboutAuthorTitle?.trim() || 'Sobre el autor', m.aboutAuthor);
+  if (other && !m.otherBooksAtEnd) beforeTitle.push(other);
+  if (ded) front.push(ded);
+  if (epi) front.push(epi);
+  if (note && !m.authorNoteAtEnd) front.push(note);
+  // Los agradecimientos van al final salvo que se pidan al principio.
+  if (ack && m.acknowledgmentsAtEnd === false) front.push(ack);
+  if (note && m.authorNoteAtEnd) back.push(note);
+  if (ack && m.acknowledgmentsAtEnd !== false) back.push(ack);
+  if (about) back.push(about);
+  if (other && m.otherBooksAtEnd) back.push(other);
+  return { beforeTitle, front, back };
+}
 
 export function cleanHtml(html: string): string {
   if (!html) return '';
@@ -45,15 +74,20 @@ export async function compile(projectId: string, s: CompileSettings, chapterIds?
     lastPart = chapter.partId;
     chapters.push({ id: chapter.id, part, heading, scenes: sc.map((x) => ({ title: x.title, html: cleanHtml(x.content) })) });
   }
-  return { project, chapters };
+  return { project, chapters, ...matterPages(project) };
+}
+
+function matterHtml(m: MatterPage) {
+  return `<section class="matter ${m.cls}">${m.title ? `<h2>${escapeHtml(m.title)}</h2>` : ''}${m.html}</section>`;
 }
 
 export function compiledToHtmlBody(c: Compiled, s: CompileSettings) {
   const p = c.project;
-  let out = '';
+  let out = c.beforeTitle.map(matterHtml).join('');
   if (s.titlePage) {
     out += `<section class="title-page"><h1 class="book-title">${escapeHtml(p.title)}</h1>${p.subtitle ? `<p class="subtitle">${escapeHtml(p.subtitle)}</p>` : ''}${p.author ? `<p class="author">${escapeHtml(p.author)}</p>` : ''}</section>`;
   }
+  out += c.front.map(matterHtml).join('');
   for (const ch of c.chapters) {
     if (ch.part) out += `<section class="part"><h1 class="part-title">${escapeHtml(ch.part)}</h1></section>`;
     out += `<section class="chapter">${ch.heading ? `<h2>${escapeHtml(ch.heading)}</h2>` : ''}`;
@@ -64,6 +98,7 @@ export function compiledToHtmlBody(c: Compiled, s: CompileSettings) {
     });
     out += `</section>`;
   }
+  out += c.back.map(matterHtml).join('');
   return out;
 }
 
@@ -73,14 +108,14 @@ p{margin:0;text-indent:1.5em;text-align:justify}h2+p,h3+p,.sep+p,blockquote p{te
 h1,h2,h3{font-weight:600;text-align:center}h2{margin:3em 0 1.5em;font-size:1.5em}h3{font-size:1.1em;margin:1.5em 0 .8em}
 .sep{text-align:center;text-indent:0;margin:1.2em 0}.title-page{text-align:center;padding-top:30vh}
 .book-title{font-size:2.4em;margin-bottom:.3em}.subtitle{text-indent:0;text-align:center;font-style:italic;font-size:1.2em}.author{text-indent:0;text-align:center;margin-top:2em;font-size:1.2em}
-.part{text-align:center;padding-top:30vh}.part-title{font-size:2em}blockquote{margin:1em 2em;font-style:italic}
+.part{text-align:center;padding-top:30vh}.matter{margin:3em 0}.matter.dedication,.matter.epigraph{padding-top:20vh}.dedication p{text-align:right;text-indent:0;font-style:italic}.epigraph p{text-align:right;text-indent:0;font-size:.95em;margin-left:40%}.part-title{font-size:2em}blockquote{margin:1em 2em;font-style:italic}
 mark{background:none}
-@media print{body{padding:0;max-width:none}.chapter,.part,.title-page{page-break-before:always}.title-page{page-break-before:avoid}@page{margin:2.5cm 2.2cm}}`;
+@media print{body{padding:0;max-width:none}.chapter,.part,.title-page,.matter{page-break-before:always}body>section:first-child{page-break-before:avoid}@page{margin:2.5cm 2.2cm}}`;
 }
 
 export function fullHtml(c: Compiled, s: CompileSettings) {
   return `<!doctype html><html lang="${c.project.language || 'es'}"><head><meta charset="utf-8"><title>${escapeHtml(c.project.title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,400;0,600;1,400&family=EB+Garamond:ital@0;1&family=Courier+Prime&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,400;0,600;1,400&family=EB+Garamond:ital@0;1&family=Courier+Prime&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Roboto+Mono&display=swap" rel="stylesheet">
 <style>${bookCss(s)}</style></head><body>${compiledToHtmlBody(c, s)}</body></html>`;
 }
 
@@ -129,7 +164,9 @@ function htmlToMarkdown(html: string) {
 
 export function compiledToMarkdown(c: Compiled, s: CompileSettings) {
   const p = c.project;
-  let out = `# ${p.title}\n\n${p.subtitle ? `*${p.subtitle}*\n\n` : ''}${p.author ? `${p.author}\n\n` : ''}`;
+  const mm = (m: MatterPage) => `${m.title ? `\n## ${m.title}\n\n` : '\n'}${htmlToMarkdown(m.html)}\n\n`;
+  let out = c.beforeTitle.map(mm).join('') + `# ${p.title}\n\n${p.subtitle ? `*${p.subtitle}*\n\n` : ''}${p.author ? `${p.author}\n\n` : ''}`;
+  out += c.front.map(mm).join('');
   for (const ch of c.chapters) {
     if (ch.part) out += `\n# ${ch.part}\n\n`;
     if (ch.heading) out += `\n## ${ch.heading}\n\n`;
@@ -139,12 +176,15 @@ export function compiledToMarkdown(c: Compiled, s: CompileSettings) {
       out += htmlToMarkdown(sc.html) + '\n\n';
     });
   }
+  out += c.back.map(mm).join('');
   return out;
 }
 
 export function compiledToText(c: Compiled, s: CompileSettings) {
   const p = c.project;
-  let out = `${p.title.toUpperCase()}\n${p.subtitle ? p.subtitle + '\n' : ''}${p.author ? '\n' + p.author + '\n' : ''}\n\n`;
+  const mt = (m: MatterPage) => `${m.title ? `\n\n${m.title}\n\n` : '\n\n'}${stripHtml(m.html)}\n`;
+  let out = c.beforeTitle.map(mt).join('') + `${p.title.toUpperCase()}\n${p.subtitle ? p.subtitle + '\n' : ''}${p.author ? '\n' + p.author + '\n' : ''}\n\n`;
+  out += c.front.map(mt).join('');
   for (const ch of c.chapters) {
     if (ch.part) out += `\n\n${ch.part.toUpperCase()}\n\n`;
     if (ch.heading) out += `\n\n${ch.heading}\n\n`;
@@ -154,6 +194,7 @@ export function compiledToText(c: Compiled, s: CompileSettings) {
       out += stripHtml(sc.html) + '\n';
     });
   }
+  out += c.back.map(mt).join('');
   return out;
 }
 
@@ -210,13 +251,33 @@ export async function compiledToDocx(c: Compiled, s: CompileSettings): Promise<B
   const p = c.project;
   const children: Paragraph[] = [];
   const size = s.fontSize * 2;
+  let started = false;
+  const matterDocx = (m: MatterPage) => {
+    if (started) children.push(new Paragraph({ children: [new PageBreak()] }));
+    started = true;
+    if (m.cls !== 'matter') children.push(new Paragraph({ spacing: { before: 3000 } }));
+    if (m.title) children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1200, after: 600 }, children: [new TextRun({ text: m.title, size: 34, bold: true, font: s.font })] }));
+    const doc = new DOMParser().parseFromString(`<div>${m.html}</div>`, 'text/html');
+    for (const el of Array.from(doc.body.firstElementChild!.children)) {
+      children.push(new Paragraph({
+        children: inlineRuns(el, { i: m.cls === 'dedication' }, m.cls === 'epigraph' ? size - 2 : size, s.font),
+        alignment: m.cls === 'matter' ? AlignmentType.JUSTIFIED : AlignmentType.RIGHT,
+        indent: m.cls === 'epigraph' ? { left: 3600 } : m.cls === 'matter' ? { firstLine: 425 } : undefined,
+        spacing: { line: Math.round(240 * s.lineHeight), after: m.cls === 'matter' ? 0 : 120 },
+      }));
+    }
+  };
+  c.beforeTitle.forEach(matterDocx);
   if (s.titlePage) {
+    if (started) children.push(new Paragraph({ children: [new PageBreak()] }));
+    started = true;
     children.push(new Paragraph({ spacing: { before: 4000 } }));
     children.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: p.title, bold: true, size: 56, font: s.font })] }));
     if (p.subtitle) children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200 }, children: [new TextRun({ text: p.subtitle, italics: true, size: 32, font: s.font })] }));
     if (p.author) children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 800 }, children: [new TextRun({ text: p.author, size: 28, font: s.font })] }));
   }
-  let firstBlock = !s.titlePage;
+  c.front.forEach(matterDocx);
+  let firstBlock = !started;
   for (const ch of c.chapters) {
     if (ch.part) {
       children.push(new Paragraph({ children: firstBlock ? [] : [new PageBreak()] }));
@@ -232,6 +293,8 @@ export async function compiledToDocx(c: Compiled, s: CompileSettings): Promise<B
       children.push(...htmlToDocx(sc.html, s, false));
     });
   }
+  started = true;
+  c.back.forEach(matterDocx);
   const doc = new Document({
     creator: p.author || 'Tintero',
     title: p.title,
@@ -262,7 +325,14 @@ export async function compiledToEpub(c: Compiled, s: CompileSettings): Promise<B
   zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
   zip.folder('META-INF')!.file('container.xml', `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`);
   const o = zip.folder('OEBPS')!;
-  o.file('style.css', `body{font-family:serif;line-height:${s.lineHeight}}p{margin:0;text-indent:1.5em;text-align:justify}h1,h2,h3{text-align:center}h2{margin:2em 0 1em}.sep{text-align:center;text-indent:0;margin:1em 0}h2+p,.sep+p,h3+p{text-indent:0}.tp{text-align:center;margin-top:30%}.tp p{text-indent:0;text-align:center}`);
+  const matterEpub = (m: MatterPage, i: number, where: string) => {
+    const file = `${where}${i + 1}-${m.key}.xhtml`;
+    o.file(file, xhtmlPage(m.title || cap(m.key), `<section class="${m.cls}">${m.title ? `<h2>${escapeHtml(m.title)}</h2>` : ''}${toXhtml(m.html)}</section>`, lang));
+    manifest.push(`<item id="${where}${i}" href="${file}" media-type="application/xhtml+xml"/>`);
+    spine.push(`<itemref idref="${where}${i}"/>`);
+    if (m.title) nav.push({ file, title: m.title });
+  };
+  o.file('style.css', `.dedication,.epigraph{margin-top:30%}.dedication p,.epigraph p{text-align:right;text-indent:0}.dedication p{font-style:italic}.epigraph p{margin-left:35%;font-size:.95em}body{font-family:serif;line-height:${s.lineHeight}}p{margin:0;text-indent:1.5em;text-align:justify}h1,h2,h3{text-align:center}h2{margin:2em 0 1em}.sep{text-align:center;text-indent:0;margin:1em 0}h2+p,.sep+p,h3+p{text-indent:0}.tp{text-align:center;margin-top:30%}.tp p{text-indent:0;text-align:center}`);
   const manifest: string[] = [];
   const spine: string[] = [];
   const nav: { file: string; title: string }[] = [];
@@ -279,11 +349,13 @@ export async function compiledToEpub(c: Compiled, s: CompileSettings): Promise<B
       cover = `<meta name="cover" content="cover-img"/>`;
     }
   }
+  c.beforeTitle.forEach((m, i) => matterEpub(m, i, 'pre'));
   if (s.titlePage) {
     o.file('titulo.xhtml', xhtmlPage(p.title, `<div class="tp"><h1>${escapeHtml(p.title)}</h1>${p.subtitle ? `<p><em>${escapeHtml(p.subtitle)}</em></p>` : ''}${p.author ? `<p>${escapeHtml(p.author)}</p>` : ''}</div>`, lang));
     manifest.push(`<item id="titulo" href="titulo.xhtml" media-type="application/xhtml+xml"/>`);
     spine.push(`<itemref idref="titulo"/>`);
   }
+  c.front.forEach((m, i) => matterEpub(m, i, 'front'));
   c.chapters.forEach((ch, i) => {
     const file = `cap${String(i + 1).padStart(3, '0')}.xhtml`;
     let body = '';
@@ -299,6 +371,7 @@ export async function compiledToEpub(c: Compiled, s: CompileSettings): Promise<B
     spine.push(`<itemref idref="c${i}"/>`);
     nav.push({ file, title: ch.heading || `Capítulo ${i + 1}` });
   });
+  c.back.forEach((m, i) => matterEpub(m, i, 'back'));
   o.file('nav.xhtml', xhtmlPage('Índice', `<nav epub:type="toc" id="toc"><h1>Índice</h1><ol>${nav.map((n) => `<li><a href="${n.file}">${escapeHtml(n.title)}</a></li>`).join('')}</ol></nav>`, lang));
   o.file('toc.ncx', `<?xml version="1.0" encoding="UTF-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${bookId}"/></head><docTitle><text>${escapeHtml(p.title)}</text></docTitle><navMap>${nav.map((n, i) => `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${escapeHtml(n.title)}</text></navLabel><content src="${n.file}"/></navPoint>`).join('')}</navMap></ncx>`);
   o.file('content.opf', `<?xml version="1.0" encoding="utf-8"?>

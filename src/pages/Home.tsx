@@ -10,6 +10,7 @@ import { fmtDate, fmtNum } from '../lib/util';
 import { Modal } from '../components/ui';
 import AppSettingsModal from '../components/AppSettingsModal';
 import AccountModal, { SyncBadge } from '../components/Account';
+import ImportDraftModal from '../components/ImportDraft';
 
 export default function Home() {
   const nav = useNavigate();
@@ -23,6 +24,17 @@ export default function Home() {
     return m;
   }) ?? {};
   const [creating, setCreating] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  // Última escena en la que se trabajó (de cualquier proyecto que no esté en la papelera).
+  const lastScene = useLiveQuery(async () => {
+    const live = new Set((await db.projects.toArray()).filter((p) => !p.deletedAt).map((p) => p.id));
+    let best: { id: string; projectId: string; title: string; updatedAt: number; chapterId: string } | null = null;
+    await db.scenes.each((s) => { if (live.has(s.projectId) && (!best || s.updatedAt > best.updatedAt)) best = s; });
+    if (!best) return null;
+    const b = best as { id: string; projectId: string; title: string; updatedAt: number; chapterId: string };
+    const ch = await db.chapters.get(b.chapterId);
+    return { ...b, chapter: ch?.title ?? '' };
+  });
   const [prefs, setPrefs] = useState(false);
   const [account, setAccount] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -43,7 +55,8 @@ export default function Home() {
         <div className="brand"><span className="logo">✒</span> Tintero</div>
         <div className="row">
           <SyncBadge onClick={() => setAccount(true)} />
-          <button className="btn" onClick={() => fileRef.current?.click()}>Importar proyecto</button>
+          <button className="btn" onClick={() => fileRef.current?.click()} title="Abrir una copia de un proyecto de Tintero (.json)">Importar proyecto</button>
+          <button className="btn" onClick={() => setDrafting(true)} title="Crear un proyecto a partir de un borrador de Word (.docx) o LibreOffice (.odt)">Importar borrador</button>
           <button className="btn" onClick={exportAllFile} disabled={!projects.length}>Copia de todo</button>
           <button className="btn" onClick={() => setPrefs(true)}>⚙ Preferencias</button>
           {trashed.length > 0 && <button className="btn" onClick={() => setShowTrash(true)}>🗑 Papelera ({trashed.length})</button>}
@@ -58,7 +71,20 @@ export default function Home() {
             <p>Planifica tu novela con personajes, lugares, objetos, hilos narrativos y relaciones; escríbela por capítulos y escenas; organízala en el tablero de corcho; sigue tus objetivos y expórtala a Word, ePub o PDF.</p>
             <button className="btn primary big" onClick={() => setCreating(true)}>Empezar un proyecto</button>
           </div>
-        ) : (
+        ) : (<>
+          {lastScene && (() => {
+            const lp = projects.find((p) => p.id === lastScene.projectId);
+            return lp ? (
+              <div className="back-card" role="link" onClick={() => nav(`/p/${lp.id}/escena/${lastScene.id}`)}>
+                <span className="bc-icon">✎</span>
+                <div className="grow">
+                  <strong>Volver a escribir</strong>
+                  <div className="small muted">{lastScene.title || 'Sin título'} — {lastScene.chapter} · {lp.title} · {fmtDate(lastScene.updatedAt)}</div>
+                </div>
+                <span className="btn primary small">Abrir</span>
+              </div>
+            ) : null;
+          })()}
           <div className="project-grid">
             {projects.map((p) => (
               <article key={p.id} className="project-card" onClick={() => nav(`/p/${p.id}`)}>
@@ -78,8 +104,9 @@ export default function Home() {
               </article>
             ))}
           </div>
-        )}
+        </>)}
       </main>
+      {drafting && <ImportDraftModal onClose={() => setDrafting(false)} onDone={(id) => nav(`/p/${id}`)} />}
       {creating && <NewProjectModal onClose={() => setCreating(false)} onCreated={(id) => nav(`/p/${id}`)} />}
       {prefs && <AppSettingsModal onClose={() => setPrefs(false)} />}
       {showTrash && (

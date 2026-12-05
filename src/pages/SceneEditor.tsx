@@ -12,7 +12,7 @@ import RichEditor, { listComments, removeComment, updateComment, type CommentInf
 import RefViewer from '../components/RefViewer';
 import Diff from '../components/Diff';
 import { AdvancedMenu, ChipSelect, EditableTitle, Modal, Progress, PromptModal, TextField } from '../components/ui';
-import { useSettings } from '../settings';
+import { clampZoom, useSettings } from '../settings';
 import { SprintStartModal } from '../components/Sprint';
 import { ConvertModal } from '../components/Convert';
 import { styleCounts, LONG_SENTENCE, REPEAT_WINDOW } from '../components/styleCheck';
@@ -40,6 +40,24 @@ export default function SceneEditor() {
   const [reading, setReading] = useState(false);
   const [, setStyleTick] = useState(0);
   const readEl = useRef<HTMLElement | null>(null);
+  const zoomRef = useRef(st.editorZoom || 100);
+  zoomRef.current = st.editorZoom || 100;
+  const zoomBy = (d: number) => set({ editorZoom: clampZoom(zoomRef.current + d) });
+  // Ctrl + rueda del ratón (o pellizco en el trackpad) sobre el texto cambia su tamaño.
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const wheelAcc = useRef(0);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      wheelAcc.current += e.deltaY;
+      if (Math.abs(wheelAcc.current) >= 40) { zoomBy(wheelAcc.current < 0 ? 10 : -10); wheelAcc.current = 0; }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  });
   const startWords = useRef<number | null>(null);
   const lastAuto = useRef(Date.now());
 
@@ -79,6 +97,12 @@ export default function SceneEditor() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') { e.preventDefault(); setFocus((f) => !f); }
+      // Tamaño del texto: Ctrl + / Ctrl − / Ctrl 0
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') { e.preventDefault(); zoomBy(10); }
+        else if (e.key === '-' || e.code === 'NumpadSubtract') { e.preventDefault(); zoomBy(-10); }
+        else if (e.key === '0' || e.code === 'Numpad0') { e.preventDefault(); set({ editorZoom: 100 }); }
+      }
       if (e.key === 'Escape' && focus) setFocus(false);
     };
     window.addEventListener('keydown', k);
@@ -123,7 +147,8 @@ export default function SceneEditor() {
     }
   };
 
-  const pageStyle = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': st.fontSize + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.fullWidth ? '100%' : st.pageWidth + 'px' } as React.CSSProperties;
+  const zoom = st.editorZoom || 100;
+  const pageStyle = { '--ed-font': `'${st.editorFont}', Georgia, serif`, '--ed-size': (st.fontSize * zoom) / 100 + 'px', '--ed-lh': st.lineHeight, '--ed-width': st.fullWidth ? '100%' : st.pageWidth + 'px' } as React.CSSProperties;
 
   const editorEl = (
     <RichEditor
@@ -136,6 +161,7 @@ export default function SceneEditor() {
       typewriter={st.typewriter}
       paragraphFocus={st.paragraphFocus}
       styleCheck={styleOpts}
+      smartQuotes={!!p.smartQuotes}
       onSave={(html) => saveSceneContent(scene, html)}
       onWords={setWords}
       onEditor={(e) => { setEditor(e); setComments(listComments(e)); }}
@@ -161,7 +187,7 @@ export default function SceneEditor() {
           }} /> Pantalla completa</label>
           <button className="btn small" onClick={() => setFocus(false)}>Salir (Esc)</button>
         </div>
-        <div className="focus-scroll scroll-y">{editorEl}</div>
+        <div className="focus-scroll scroll-y" ref={scrollRef}>{editorEl}</div>
         {sprintOpen && <SprintStartModal pid={pid} onClose={() => setSprintOpen(false)} />}
         <div className="focus-bottom">
           {fmtNum(words)} palabras{scene.wordTarget ? ` / ${fmtNum(scene.wordTarget)}` : ''} · sesión {session >= 0 ? '+' : ''}{fmtNum(session)} · hoy {fmtNum(today)}{p.dailyGoal ? ` / ${fmtNum(p.dailyGoal)}` : ''}
@@ -200,9 +226,12 @@ export default function SceneEditor() {
         <button className={'btn' + (st.styleCheck ? ' on' : '')} title="Revisión de estilo: marca adverbios, muletillas, repeticiones y frases largas" onClick={() => set({ styleCheck: !st.styleCheck })}>Aa Estilo</button>
         <button className="btn primary" title="Modo concentración (Ctrl+Mayús+E)" onClick={() => setFocus(true)}>⛶ Concentración</button>
       </div>
+      <SceneGlance scene={scene} pid={pid} p={p} onOpen={() => setPanel('detalles')} zoom={zoom} onZoom={zoomBy} onZoomReset={() => set({ editorZoom: 100 })} />
       {st.styleCheck && <StyleLegendInner editor={editor} />}
       <div className="scene-body">
-        <div className="editor-scroll scroll-y" style={pageStyle}>{editorEl}</div>
+        <div className="editor-scroll scroll-y" style={pageStyle} ref={scrollRef}>
+          <WidthFrame>{editorEl}</WidthFrame>
+        </div>
         {panel && (
           <aside className="inspector scroll-y">
             {panel === 'detalles' && <Details key={scene.id} scene={scene} pid={pid} p={p} up={up} prevEnd={prev?.timeEnd || undefined} onDelete={async () => {
@@ -228,6 +257,77 @@ export default function SceneEditor() {
           {tab('referencia', 'Referencia')}
         </div>
       </div>
+    </div>
+  );
+}
+
+const fmtWhen = (t: string) => {
+  const d = new Date(t);
+  if (!t || isNaN(+d)) return t;
+  return d.toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+/** «La escena de un vistazo»: PDV, fecha, lugar, personajes, objetos, hilos y etiqueta, siempre visibles. */
+function SceneGlance({ scene, pid, p, onOpen, zoom, onZoom, onZoomReset }: { scene: Scene; pid: string; p: Project; onOpen: () => void; zoom: number; onZoom: (d: number) => void; onZoomReset: () => void }) {
+  const chars = useCharacters(pid);
+  const places = usePlaces(pid);
+  const things = useThings(pid);
+  const strands = useStrands(pid);
+  const names = (list: { id: string; name: string }[], ids: string[]) => ids.map((id) => list.find((x) => x.id === id)?.name).filter(Boolean) as string[];
+  const pov = chars.find((c) => c.id === scene.povId);
+  const locs = names(places, scene.locationIds);
+  const cs = names(chars, scene.characterIds);
+  const os = names(things, scene.objectIds);
+  const hs = strands.filter((x) => scene.strandIds.includes(x.id));
+  const label = p.labels.find((l) => l.id === scene.labelId);
+  const item = (show: boolean, icon: string, text: string, title: string) => show ? <button className="glance-item" title={title} onClick={onOpen}><span>{icon}</span>{text}</button> : null;
+  const empty = !pov && !scene.time && !locs.length && !cs.length && !os.length && !hs.length && !label;
+  return (
+    <div className="scene-glance">
+      {empty && <button className="glance-item muted" onClick={onOpen}>Sin detalles todavía: añade punto de vista, fecha, lugar, personajes… en el panel «Detalles»</button>}
+      {item(!!pov, '👁', pov?.name + (scene.povMode ? ` · ${POV_MODES[scene.povMode]}` : ''), 'Punto de vista')}
+      {item(!!scene.time, '🕑', fmtWhen(scene.time) + (scene.timeEnd ? ' → ' + fmtWhen(scene.timeEnd) : ''), 'Fecha y hora')}
+      {item(locs.length > 0, '⌂', locs[0] + (locs.length > 1 ? ` +${locs.length - 1}` : ''), 'Lugares: ' + locs.join(', '))}
+      {item(cs.length > 0, '👤', String(cs.length), 'Personajes: ' + cs.join(', '))}
+      {item(os.length > 0, '◆', String(os.length), 'Objetos: ' + os.join(', '))}
+      {item(hs.length > 0, '🧵', String(hs.length), 'Hilos narrativos: ' + hs.map((x) => x.name).join(', '))}
+      {hs.length > 0 && <span className="glance-dots">{hs.map((x) => <i key={x.id} className="dot" style={{ background: x.color }} title={x.name} />)}</span>}
+      {label && <span className="glance-item static" title="Etiqueta"><i className="dot" style={{ background: label.color }} />{label.name}</span>}
+      <span className="grow" />
+      <span className="zoom-ctl" title="Tamaño del texto (Ctrl + / Ctrl − / Ctrl 0, o Ctrl + rueda del ratón)">
+        <button onClick={() => onZoom(-10)} disabled={zoom <= 70} aria-label="Reducir texto">−</button>
+        <button onClick={onZoomReset} className="zoom-n">{zoom}%</button>
+        <button onClick={() => onZoom(10)} disabled={zoom >= 200} aria-label="Ampliar texto">+</button>
+      </span>
+    </div>
+  );
+}
+
+/** Marco del editor con bordes que se arrastran para cambiar el ancho (doble clic: ancho por defecto). */
+function WidthFrame({ children }: { children: React.ReactNode }) {
+  const { s, set } = useSettings();
+  const start = (side: 1 | -1) => (e: React.PointerEvent) => {
+    e.preventDefault();
+    const frame = (e.currentTarget as HTMLElement).parentElement!;
+    const x0 = e.clientX;
+    const w0 = frame.getBoundingClientRect().width;
+    const max = (frame.parentElement?.clientWidth ?? 2000) - 16;
+    const move = (ev: PointerEvent) => {
+      const w = Math.round(Math.min(Math.max(w0 + 2 * side * (ev.clientX - x0), 420), Math.max(max, 420)) / 10) * 10;
+      set({ pageWidth: w, fullWidth: false });
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('resizing-x'); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    document.body.classList.add('resizing-x');
+  };
+  const reset = () => set({ pageWidth: 760, fullWidth: false });
+  const title = 'Arrastra para cambiar el ancho del texto · doble clic: ancho por defecto';
+  return (
+    <div className="width-frame">
+      {!s.fullWidth && <div className="width-handle left" title={title} onPointerDown={start(-1)} onDoubleClick={reset} />}
+      {children}
+      {!s.fullWidth && <div className="width-handle right" title={title} onPointerDown={start(1)} onDoubleClick={reset} />}
     </div>
   );
 }
@@ -355,6 +455,7 @@ function Snapshots({ scene, pid }: { scene: Scene; pid: string }) {
   const snaps = useLiveQuery(() => db.snapshots.where('sceneId').equals(scene.id).reverse().sortBy('createdAt'), [scene.id]) ?? [];
   const [naming, setNaming] = useState(false);
   const [view, setView] = useState<Snapshot | null>(null);
+  const [renaming, setRenaming] = useState<Snapshot | null>(null);
   const take = (title: string) => db.snapshots.add({ id: uid(), projectId: pid, sceneId: scene.id, title, content: scene.content, words: scene.words, createdAt: Date.now() });
   const restore = async (s: Snapshot) => {
     if (!confirm('¿Restaurar esta instantánea? Se guardará una instantánea del texto actual antes de sustituirlo.')) return;
@@ -375,22 +476,41 @@ function Snapshots({ scene, pid }: { scene: Scene; pid: string }) {
               <strong>{s.title}</strong>
               <div className="small muted">{fmtDate(s.createdAt)} · {fmtNum(s.words)} pal.</div>
             </div>
+            <button className="icon-btn" title="Cambiar el nombre (p. ej. «Primer borrador»)" onClick={() => setRenaming(s)}>✎</button>
             <button className="icon-btn danger" title="Eliminar" onClick={() => confirm('¿Eliminar la instantánea?') && db.snapshots.delete(s.id)}>🗑</button>
           </div>
         ))}
       </div>
       {naming && <PromptModal title="Nueva instantánea" label="Nombre" initial={`Revisión ${snaps.length + 1}`} onClose={() => setNaming(false)} onSubmit={take} />}
-      {view && <SnapshotView snap={view} current={scene.content} onClose={() => setView(null)} onRestore={() => restore(view)} />}
+      {renaming && <PromptModal title="Nombre de la instantánea" label="Nombre" initial={renaming.title} onClose={() => setRenaming(null)} onSubmit={(title) => db.snapshots.update(renaming.id, { title })} />}
+      {view && <SnapshotView snap={view} snaps={snaps} current={scene.content} onClose={() => setView(null)} onRestore={(x) => restore(x)} />}
     </div>
   );
 }
 
-function SnapshotView({ snap, current, onClose, onRestore }: { snap: Snapshot; current: string; onClose: () => void; onRestore: () => void }) {
-  const [compare, setCompare] = useState(false);
+function SnapshotView({ snap, snaps, current, onClose, onRestore }: { snap: Snapshot; snaps: Snapshot[]; current: string; onClose: () => void; onRestore: (s: Snapshot) => void }) {
+  // '' = no comparar · 'actual' = texto actual · id = otra instantánea
+  const [against, setAgainst] = useState('');
+  const other = snaps.find((x) => x.id === against);
+  // La más antigua siempre a la izquierda / tachada.
+  const [older, newer] = other && other.createdAt > snap.createdAt ? [snap, other] : other ? [other, snap] : [snap, null];
   return (
     <Modal title={`${snap.title} — ${fmtDate(snap.createdAt)}`} onClose={onClose} wide
-      footer={<><label className="check"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> Comparar con el texto actual</label><span className="grow" /><button className="btn" onClick={onClose}>Cerrar</button><button className="btn primary" onClick={onRestore}>Restaurar esta versión</button></>}>
-      {compare ? <Diff a={stripHtml(snap.content)} b={stripHtml(current)} /> : <div className="prose snap-view" dangerouslySetInnerHTML={{ __html: snap.content || '<p><em>(vacía)</em></p>' }} />}
+      footer={<>
+        <label className="field inline"><span>Comparar con</span>
+          <select value={against} onChange={(e) => setAgainst(e.target.value)}>
+            <option value="">— No comparar —</option>
+            <option value="actual">El texto actual</option>
+            {snaps.filter((x) => x.id !== snap.id).map((x) => <option key={x.id} value={x.id}>{x.title} · {fmtDate(x.createdAt)}</option>)}
+          </select>
+        </label>
+        <span className="grow" /><button className="btn" onClick={onClose}>Cerrar</button>
+        {other && <button className="btn" title={`Hacer que «${other.title}» sea el texto actual de la escena`} onClick={() => onRestore(other)}>Restaurar «{other.title}»</button>}
+        <button className="btn primary" onClick={() => onRestore(snap)}>Restaurar esta versión</button>
+      </>}>
+      {against === 'actual' ? <Diff a={stripHtml(snap.content)} b={stripHtml(current)} oldLabel={`«${snap.title}»`} />
+        : other && newer ? <Diff a={stripHtml(older.content)} b={stripHtml(newer.content)} oldLabel={`«${older.title}»`} newLabel={`«${newer.title}»`} />
+        : <div className="prose snap-view" dangerouslySetInnerHTML={{ __html: snap.content || '<p><em>(vacía)</em></p>' }} />}
     </Modal>
   );
 }

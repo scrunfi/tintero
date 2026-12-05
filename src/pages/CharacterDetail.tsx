@@ -5,6 +5,7 @@ import { db, type Character, type SectionData } from '../db';
 import { useChapters, usePid, useProject, useScenes } from '../hooks';
 import { CHARACTER_SECTIONS, PALETTE, STATUS } from '../lib/constants';
 import { trashCharacter } from '../lib/trash';
+import { duplicateCharacter } from '../lib/duplicate';
 import RichEditor from '../components/RichEditor';
 import { ColorPicker, EditableTitle, ImageGallery, TextField } from '../components/ui';
 
@@ -33,6 +34,7 @@ export default function CharacterDetail() {
             <div className="small muted">{c.kind === 'main' ? 'Personaje principal' : 'Personaje secundario'}</div>
           </div>
           <button className="btn" onClick={() => up({ kind: c.kind === 'main' ? 'secondary' : 'main' })}>Convertir en {c.kind === 'main' ? 'secundario' : 'principal'}</button>
+          <button className="btn" title="Crea una copia con toda la ficha" onClick={async () => { const id = await duplicateCharacter(c.id); nav(`/p/${pid}/personajes/${id}`); }}>⧉ Duplicar</button>
           <button className="btn danger" onClick={async () => {
             if (!confirm(`¿Mover a «${c.name}» a la papelera? Se quitará de las escenas y relaciones (se recupera todo al restaurarlo).`)) return;
             await trashCharacter(c.id);

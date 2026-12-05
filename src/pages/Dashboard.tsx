@@ -1,6 +1,9 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { addChapter, addScene, sortManuscript } from '../lib/data';
+import ImportDraftModal from '../components/ImportDraft';
 import { db } from '../db';
-import { useChapters, useCharacters, usePid, usePlaces, useProject, useScenes, useStats, useStrands, useThings } from '../hooks';
+import { useChapters, useCharacters, useParts, usePid, usePlaces, useProject, useScenes, useStats, useStrands, useThings } from '../hooks';
 import { STATUS } from '../lib/constants';
 import { fmtDate, fmtNum, todayStr } from '../lib/util';
 import { EditableTitle, ImageGallery, Progress, TextField } from '../components/ui';
@@ -15,6 +18,9 @@ export default function Dashboard() {
   const things = useThings(pid);
   const strands = useStrands(pid);
   const stats = useStats(pid);
+  const parts = useParts(pid);
+  const nav = useNavigate();
+  const [drafting, setDrafting] = useState(false);
   if (!p) return null;
   const total = scenes.reduce((a, s) => a + s.words, 0);
   const today = stats.find((s) => s.date === todayStr())?.words ?? 0;
@@ -49,6 +55,25 @@ export default function Dashboard() {
             {last[0] && <Link className="btn primary" to={`/p/${pid}/escena/${last[0].id}`}>✎ Seguir escribiendo: {last[0].title || 'Sin título'}</Link>}
           </div>
         </div>
+
+        {!p.welcomeDone && total === 0 && (
+          <div className="welcome-card">
+            <button className="icon-btn close" title="Cerrar la bienvenida" onClick={() => up({ welcomeDone: true })}>×</button>
+            <h2>¿Por dónde quieres empezar?</h2>
+            <div className="welcome-actions">
+              <button onClick={async () => {
+                const first = sortManuscript(parts, chapters, scenes).flatMap((x) => x.scenes)[0];
+                if (first) return nav(`/p/${pid}/escena/${first.id}`);
+                const ch = chapters[0] ?? await addChapter(pid, 'Capítulo 1');
+                const sc = await addScene(pid, ch.id);
+                nav(`/p/${pid}/escena/${sc.id}`);
+              }}><strong>✎ Empezar a escribir</strong><span className="small muted">Abre la primera escena del primer capítulo y ponte a escribir.</span></button>
+              <button onClick={() => nav(`/p/${pid}/personajes`)}><strong>👤 Crear un personaje</strong><span className="small muted">Empieza por quién protagoniza tu historia.</span></button>
+              <button onClick={() => setDrafting(true)}><strong>⇪ Importar tu borrador</strong><span className="small muted">Trae lo que ya tienes escrito en Word o LibreOffice.</span></button>
+            </div>
+            <p className="small muted">También puedes definir la <Link to={`/p/${pid}/arquitectura`}>premisa y la arquitectura de la novela</Link> o fijar tus <Link to={`/p/${pid}/objetivos`}>objetivos de escritura</Link>.</p>
+          </div>
+        )}
 
         <div className="cards">
           <div className="card stat">
@@ -85,6 +110,7 @@ export default function Dashboard() {
           ))}
         </div>
       </div>
+      {drafting && <ImportDraftModal pid={pid} onClose={() => setDrafting(false)} onDone={() => { up({ welcomeDone: true }); nav(`/p/${pid}/capitulos`); }} />}
     </div>
   );
 }

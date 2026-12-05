@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export interface AppSettings {
-  theme: 'claro' | 'sepia' | 'oscuro' | 'noche';
+  theme: 'claro' | 'sepia' | 'oscuro' | 'noche' | 'oceano' | 'grafito' | 'frambuesa';
+  /** Zoom del texto del editor y de la vista de lectura, en % (70–200). */
+  editorZoom: number;
   editorFont: string;
   fontSize: number;
   lineHeight: number;
@@ -32,7 +34,7 @@ const DEFAULTS: AppSettings = {
   typewriter: false, spellcheck: true, paragraphFocus: false, indent: true,
   autoSnapshotMinutes: 0, autoBackupMinutes: 10, focusBackground: '', sound: false,
   ttsVoice: '', ttsRate: 1, styleCheck: false, styleAdverbs: true, styleWeak: true, styleRepeats: true, styleLong: true,
-  sprintMinutes: 25, sprintGoal: 500,
+  sprintMinutes: 25, sprintGoal: 500, editorZoom: 100,
 };
 
 const KEY = 'tintero.settings';
@@ -54,4 +56,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
 export const useSettings = () => useContext(Ctx);
 
-export const EDITOR_FONTS = ['Literata', 'EB Garamond', 'Georgia', 'Courier Prime', 'Inter', 'Times New Roman', 'Arial'];
+export const EDITOR_FONTS = ['Literata', 'EB Garamond', 'Georgia', 'Courier Prime', 'Inter', 'Times New Roman', 'Arial', 'Atkinson Hyperlegible', 'Roboto Mono'];
+
+export const clampZoom = (z: number) => Math.min(200, Math.max(70, Math.round(z / 10) * 10));
