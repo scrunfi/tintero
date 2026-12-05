@@ -64,7 +64,7 @@ export default function Timeline() {
   const undated = filtered.filter((s) => !s.time);
   const items = [
     ...dated.map((s) => ({ kind: 'scene' as const, time: s.time, s })),
-    ...(fc || fs || fl || what === 'escenas' ? [] : events.map((e) => ({ kind: 'event' as const, time: e.time, e }))),
+    ...(fs || fl || what === 'escenas' ? [] : events.filter((e) => !fc || e.characterIds?.includes(fc)).map((e) => ({ kind: 'event' as const, time: e.time, e }))),
   ].sort((a, b) => a.time.localeCompare(b.time));
 
   return (
@@ -120,6 +120,7 @@ export default function Timeline() {
               <div className="tl-card ev" style={{ borderLeftColor: it.e.color }} onClick={() => setEdit(it.e)}>
                 <strong>{it.e.title}</strong>
                 {it.e.description && <div className="small">{it.e.description}</div>}
+                {!!it.e.characterIds?.length && <div className="row tight wrap">{it.e.characterIds.map((id) => { const c = chars.find((x) => x.id === id); return c ? <span key={id} className="chip mini">{c.name}</span> : null; })}</div>}
               </div>
             </div>
           )];
@@ -147,6 +148,8 @@ export default function Timeline() {
 
 function EventModal({ ev, onClose }: { ev: TimelineEvent; onClose: () => void }) {
   const [v, setV] = useState(ev);
+  const chars = useCharacters(ev.projectId);
+  const sel = v.characterIds ?? [];
   const save = async () => {
     if (!v.title.trim() || !v.time) return alert('Indica un título y una fecha.');
     await db.events.put({ ...v, id: v.id || uid() });
@@ -158,6 +161,9 @@ function EventModal({ ev, onClose }: { ev: TimelineEvent; onClose: () => void })
       <label className="field"><span>Título</span><input autoFocus value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} /></label>
       <label className="field"><span>Fecha y hora</span><input type="datetime-local" value={v.time} onChange={(e) => setV({ ...v, time: e.target.value })} /></label>
       <label className="field"><span>Descripción</span><textarea rows={3} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} /></label>
+      <div className="field"><span>Personajes implicados (aparece en su ficha)</span>
+        <div className="chips">{chars.map((c) => <button key={c.id} type="button" className={'chip mini' + (sel.includes(c.id) ? ' on' : '')} style={sel.includes(c.id) ? { background: 'var(--accent)', color: 'var(--on-accent)', borderColor: 'var(--accent)' } : undefined} onClick={() => setV({ ...v, characterIds: sel.includes(c.id) ? sel.filter((x) => x !== c.id) : [...sel, c.id] })}>{c.name}</button>)}</div>
+      </div>
       <div className="field"><span>Color</span><ColorPicker value={v.color} palette={PALETTE} onChange={(color) => setV({ ...v, color })} /></div>
     </Modal>
   );

@@ -84,6 +84,8 @@ export interface Character {
   summary: string;
   description: string;
   sections: Record<string, SectionData>;
+  /** Estado de la ficha (como en bibisco): por hacer, en progreso, terminada. */
+  status?: SceneStatus;
   images: ImageItem[];
   order: number;
   createdAt: number;
@@ -158,7 +160,7 @@ export interface Version {
   tables: Record<string, any[]>;
 }
 
-export interface TimelineEvent { id: string; projectId: string; title: string; description: string; time: string; color: string }
+export interface TimelineEvent { id: string; projectId: string; title: string; description: string; time: string; color: string; /** Personajes implicados (aparece en su ficha). */ characterIds?: string[] }
 
 export interface ResearchItem {
   id: string; projectId: string; parentId: string | null; type: 'folder' | 'note' | 'image' | 'link' | 'file';
