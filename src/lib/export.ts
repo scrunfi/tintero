@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, PageBreak } from 'docx';
-import { db, type CompileSettings, type Project } from '../db';
+import { db, type Character, type CompileSettings, type Project } from '../db';
 import { orderedManuscript } from './data';
 import { CHARACTER_SECTIONS } from './constants';
 import { download, safeName, stripHtml, toRoman, numberToWords, cap, escapeHtml } from './util';
@@ -387,6 +387,22 @@ ${p.author ? `<dc:creator>${escapeHtml(p.author)}</dc:creator>` : ''}<meta prope
 
 /* ------------------------ Biblia de la novela (fichas) ------------------------ */
 
+/** Etapas de un personaje (de joven, de anciano…) para la biblia del proyecto. */
+function stagesHtml(c: Character, sections: { key: string; title: string; questions: string[] }[], custom: Record<string, string[]> | undefined) {
+  return (c.stages || []).map((st) => {
+    let h = `<h4>Etapa: ${escapeHtml(st.name)}${st.when ? ` — <small>${escapeHtml(st.when)}</small>` : ''}</h4>${st.summary?.trim() ? `<p><em>${escapeHtml(st.summary)}</em></p>` : ''}`;
+    for (const s of sections) {
+      const d = st.sections[s.key];
+      if (!d) continue;
+      if (d.mode === 'free') { if (stripHtml(d.free)) h += `<h5>${s.title}</h5>${d.free}`; continue; }
+      const qs = custom?.[s.key] ?? s.questions;
+      const ans = qs.map((q, i) => (d.answers[i]?.trim() ? `<p><strong>${escapeHtml(q)}</strong><br/>${escapeHtml(d.answers[i])}</p>` : '')).join('');
+      if (ans) h += `<h5>${s.title}</h5>${ans}`;
+    }
+    return h + (stripHtml(st.description) ? st.description : '');
+  }).join('');
+}
+
 export async function buildBibleHtml(projectId: string) {
   const p = (await db.projects.get(projectId))!;
   const [chars, places, things, strands] = await Promise.all([
@@ -414,8 +430,9 @@ export async function buildBibleHtml(projectId: string) {
         if (ans) b += `<h4>${s.title}</h4>${ans}`;
       }
     }
+    b += stagesHtml(c, sections, p.customQuestions);
   }
-  b += `<h2>Personajes secundarios</h2>` + chars.filter((c) => c.kind === 'secondary').map((c) => `<h3>${escapeHtml(c.name)}</h3>${c.description}`).join('');
+  b += `<h2>Personajes secundarios</h2>` + chars.filter((c) => c.kind === 'secondary').map((c) => `<h3>${escapeHtml(c.name)}</h3>${c.description}${stagesHtml(c, [], p.customQuestions)}`).join('');
   b += `<h2>Lugares</h2>` + places.map((l) => `<h3>${escapeHtml(l.name)}</h3><p><em>${[l.city, l.region, l.nation].filter(Boolean).map(escapeHtml).join(', ')}</em></p>${l.description}`).join('');
   b += `<h2>Objetos</h2>` + things.map((o) => `<h3>${escapeHtml(o.name)}</h3>${o.description}`).join('');
   b += `<h2>Escaleta</h2>` + ms.map(({ chapter, scenes }) => `<h3>${escapeHtml(chapter.title)}</h3>${stripHtml(chapter.reason) ? `<p><em>Motivo:</em> ${escapeHtml(stripHtml(chapter.reason))}</p>` : ''}<ul>${scenes.map((s) => `<li><strong>${escapeHtml(s.title)}</strong>${s.synopsis ? ' — ' + escapeHtml(s.synopsis) : ''}</li>`).join('')}</ul>`).join('');

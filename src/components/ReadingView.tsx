@@ -26,6 +26,22 @@ export function characterItem(c: Character, sections: { key: string; title: stri
   if (stripHtml(c.description)) blocks.push({ title: c.kind === 'main' ? 'Descripción' : '', html: c.description });
   const imgs = c.images.filter((im) => im.caption?.trim());
   if (imgs.length) blocks.push({ title: 'Imágenes', html: imgs.map((im) => `<p><img src="${im.data}" alt="" class="rv-img"/><br/><em>${escapeHtml(im.caption)}</em></p>`).join('') });
+  for (const st of c.stages || []) {
+    let html = (st.when ? `<p class="rv-q">${escapeHtml(st.when)}</p>` : '') + (st.summary?.trim() ? `<p><em>${escapeHtml(st.summary)}</em></p>` : '');
+    if (st.images[0]) html += `<p><img src="${st.images[0].data}" alt="" class="rv-img"/></p>`;
+    if (c.kind === 'main') {
+      for (const s of sections) {
+        const d = st.sections[s.key];
+        if (!d) continue;
+        if (d.mode === 'free') { if (stripHtml(d.free)) html += `<h4>${escapeHtml(s.title)}</h4>${d.free}`; continue; }
+        const qs = custom?.[s.key] ?? s.questions;
+        const qa = qs.map((q, i) => (d.answers[i]?.trim() ? `<p class="rv-q">${escapeHtml(q)}</p>${textToHtml(d.answers[i].trim())}` : '')).join('');
+        if (qa) html += `<h4>${escapeHtml(s.title)}</h4>${qa}`;
+      }
+    }
+    if (stripHtml(st.description)) html += st.description;
+    blocks.push({ title: 'Etapa: ' + st.name, html: html || '<p><em>Sin cambios escritos.</em></p>' });
+  }
   return {
     id: c.id, title: c.name, image: c.images[0]?.data,
     subtitle: [c.kind === 'main' ? 'Principal' : 'Secundario', c.role, c.aka && `alias ${c.aka}`, c.group].filter(Boolean).join(' · '),

@@ -69,7 +69,7 @@ function Section({ kind, title, chars, scenes, places, match, onAdd }: { kind: '
                 status={c.status} title={c.name}
                 subtitle={[c.role, c.aka && `«${c.aka}»`].filter(Boolean).join(' · ')}
                 summary={c.summary || c.description}
-                chips={c.group ? [{ label: c.group, color: c.color || 'var(--accent)', title: 'Grupo: ' + c.group }] : []}
+                chips={[...(c.group ? [{ label: c.group, color: c.color || 'var(--accent)', title: 'Grupo: ' + c.group }] : []), ...(c.stages?.length ? [{ label: `⏳ ${c.stages.length + 1} etapas`, title: 'Etapas: ' + [c.baseStageName || 'Inicial', ...c.stages.map((x) => x.name)].join(' → ') }] : [])]}
                 stats={<>
                   <Stat icon="🗋" n={sc.length} title="Escenas" items={it.scenes} />
                   <Stat icon="🔖" n={it.chapters.length} title="Capítulos" items={it.chapters} />

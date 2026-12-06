@@ -72,6 +72,19 @@ export interface SectionData { mode: 'interview' | 'free'; answers: Record<strin
 
 export interface ImageItem { id: string; name: string; data: string; caption: string }
 
+/** Etapa en la vida de un personaje (de joven, de anciano…) con su propio aspecto y carácter. */
+export interface CharacterStage {
+  id: string;
+  name: string;
+  /** Cuándo se ve así: «Capítulos 20–30», «1990», «tras la guerra»… */
+  when: string;
+  /** Qué ha cambiado, en una frase. */
+  summary: string;
+  sections: Record<string, SectionData>;
+  description: string;
+  images: ImageItem[];
+}
+
 export interface Character {
   id: string;
   projectId: string;
@@ -87,6 +100,10 @@ export interface Character {
   /** Estado de la ficha (como en bibisco): por hacer, en progreso, terminada. */
   status?: SceneStatus;
   images: ImageItem[];
+  /** Etapas posteriores; la ficha principal es la primera etapa. */
+  stages?: CharacterStage[];
+  /** Nombre de la primera etapa (la ficha principal) cuando hay más. */
+  baseStageName?: string;
   order: number;
   createdAt: number;
 }
