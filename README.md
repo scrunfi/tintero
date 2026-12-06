@@ -2,7 +2,7 @@
 
 **Versión 1.0.0**
 
-Tintero es una aplicación web para planificar, escribir y revisar novelas, completamente en español. Reúne en un mismo sitio las herramientas de planificación de bibisco (personajes en forma de entrevista, lugares, objetos, hilos narrativos, línea temporal) y las de escritura y revisión de Scrivener (corcho, instantáneas, etiquetas, compilación del manuscrito).
+Tintero es una aplicación web para planificar, escribir y revisar novelas, completamente en español. Reúne en un mismo sitio herramientas de planificación (personajes en forma de entrevista, lugares, objetos, hilos narrativos, línea temporal) y de escritura y revisión (corcho, instantáneas, etiquetas, compilación del manuscrito).
 
 👉 **Abrir la aplicación:** https://scrunfi.github.io/tintero/
 
