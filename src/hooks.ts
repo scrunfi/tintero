@@ -15,6 +15,7 @@ export const useParts = (pid: string) => useLiveQuery(() => db.parts.where('proj
 export const useScenes = (pid: string) => useLiveQuery(() => db.scenes.where('projectId').equals(pid).toArray().then(byOrder), [pid]) ?? [];
 export const useCharacters = (pid: string) => useLiveQuery(() => db.characters.where('projectId').equals(pid).toArray().then(byOrder), [pid]) ?? [];
 export const usePlaces = (pid: string) => useLiveQuery(() => db.places.where('projectId').equals(pid).toArray().then(byOrder), [pid]) ?? [];
+export const useGallery = (pid: string) => useLiveQuery(() => db.gallery.where('projectId').equals(pid).toArray().then(byOrder), [pid]) ?? [];
 export const useThings = (pid: string) => useLiveQuery(() => db.things.where('projectId').equals(pid).toArray().then(byOrder), [pid]) ?? [];
 export const useStrands = (pid: string) => useLiveQuery(() => db.strands.where('projectId').equals(pid).toArray().then(byOrder), [pid]) ?? [];
 export const useStats = (pid: string) => useLiveQuery(() => db.stats.where('projectId').equals(pid).toArray(), [pid]) ?? [];

@@ -678,6 +678,15 @@ body.resizing-x { cursor: ew-resize; user-select: none; }
 .cp-profile-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); font-size: 2rem; cursor: pointer; text-align: center; }
 .cp-profile figcaption { position: absolute; left: 10px; bottom: 10px; background: color-mix(in oklab, var(--accent) 85%, black); color: var(--on-accent); font-size: .62rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; }
 .cp-summary { font-family: var(--ed-font, Literata, serif); font-style: italic; color: var(--muted); margin: 0; }
+.gal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 8px 0 18px; }
+.gal-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; color: var(--text); transition: border-color .15s; }
+.gal-card:hover { text-decoration: none; border-color: var(--accent); }
+.gal-card[data-over] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.gal-cover { position: relative; aspect-ratio: 4 / 3; background: var(--surface2); display: flex; align-items: center; justify-content: center; }
+.gal-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gal-empty { color: var(--muted); text-align: center; font-size: 1.6rem; line-height: 1.2; }
+.gal-count { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: .72rem; font-weight: 600; border-radius: 6px; padding: 2px 7px; }
+.gal-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
 .cp-stages { margin: -6px 0 18px; overflow-y: hidden; }
 .cp-stages .cp-stage-add { color: var(--accent); font-weight: 600; }
 .cp-stage-box { border: 1px dashed var(--border); border-radius: 12px; background: var(--surface2); padding: 12px 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }

@@ -6,7 +6,7 @@ import { uid } from './util';
 export const TRASH_DAYS = 30;
 
 export const TRASH_KINDS: Record<TrashEntry['kind'], string> = {
-  chapter: 'Capítulo', scene: 'Escena', character: 'Personaje', place: 'Lugar', thing: 'Objeto',
+  chapter: 'Capítulo', scene: 'Escena', character: 'Personaje', place: 'Lugar', thing: 'Objeto', gallery: 'Galería',
   strand: 'Hilo narrativo', part: 'Parte', event: 'Acontecimiento', relation: 'Relación', research: 'Investigación',
 };
 
@@ -66,9 +66,14 @@ export async function trashCharacter(id: string) {
   await db.characters.delete(id);
 }
 
-export async function trashElement(table: 'places' | 'things', id: string) {
+export async function trashElement(table: 'places' | 'things' | 'gallery', id: string) {
   const el = await db[table].get(id);
   if (!el) return;
+  if (table === 'gallery') {
+    await store({ projectId: el.projectId, kind: 'gallery', title: el.name || 'Sin título', rows: { gallery: [el] } });
+    await db.gallery.delete(id);
+    return;
+  }
   const field = table === 'places' ? 'locationIds' : 'objectIds';
   const refs = await sceneRefs(el.projectId, field, id);
   await store({ projectId: el.projectId, kind: table === 'places' ? 'place' : 'thing', title: el.name || 'Sin nombre', rows: { [table]: [el] }, refs });
@@ -129,7 +134,7 @@ export async function restoreProject(id: string) {
 /* ------------------------------------- Restaurar ------------------------------------- */
 
 const MAIN_TABLE: Record<TrashEntry['kind'], string> = {
-  chapter: 'chapters', scene: 'scenes', character: 'characters', place: 'places', thing: 'things',
+  chapter: 'chapters', scene: 'scenes', character: 'characters', place: 'places', thing: 'things', gallery: 'gallery',
   strand: 'strands', part: 'parts', event: 'events', relation: 'relations', research: 'research',
 };
 

@@ -118,6 +118,12 @@ export interface Thing {
   images: ImageItem[]; order: number; createdAt: number; status?: SceneStatus;
 }
 
+/** Ficha de la galería: imágenes que no son de un personaje, lugar u objeto (mapas, ambientación, inspiración…). */
+export interface GalleryItem {
+  id: string; projectId: string; name: string; group: string; description: string;
+  images: ImageItem[]; order: number; createdAt: number; status?: SceneStatus;
+}
+
 export interface Relation {
   id: string; projectId: string; source: string; target: string; label: string; color: string;
   style: 'solid' | 'dashed'; directed: boolean;
@@ -192,7 +198,7 @@ export interface Sprint { id: string; projectId: string; start: number; minutes:
 export interface TrashEntry {
   id: string;
   projectId: string;
-  kind: 'chapter' | 'scene' | 'character' | 'place' | 'thing' | 'strand' | 'part' | 'event' | 'relation' | 'research';
+  kind: 'chapter' | 'scene' | 'character' | 'place' | 'thing' | 'gallery' | 'strand' | 'part' | 'event' | 'relation' | 'research';
   title: string;
   deletedAt: number;
   /** Filas guardadas, por tabla. */
@@ -212,6 +218,7 @@ class TinteroDB extends Dexie {
   characters!: Table<Character, string>;
   places!: Table<Place, string>;
   things!: Table<Thing, string>;
+  gallery!: Table<GalleryItem, string>;
   relations!: Table<Relation, string>;
   parts!: Table<Part, string>;
   chapters!: Table<Chapter, string>;
@@ -247,6 +254,7 @@ class TinteroDB extends Dexie {
     this.version(2).stores({ pending: 'key' });
     this.version(3).stores({ sprints: 'id, projectId', trash: 'id, projectId, deletedAt' });
     this.version(4).stores({ versions: 'id, projectId, createdAt' });
+    this.version(5).stores({ gallery: 'id, projectId' });
   }
 }
 
@@ -254,7 +262,7 @@ export const db = new TinteroDB();
 
 export const PROJECT_TABLES = [
   'strands', 'characters', 'places', 'things', 'relations', 'parts', 'chapters',
-  'scenes', 'snapshots', 'events', 'research', 'stats', 'sprints', 'versions',
+  'scenes', 'snapshots', 'events', 'research', 'stats', 'sprints', 'versions', 'gallery',
 ] as const;
 export type ProjectTable = (typeof PROJECT_TABLES)[number];
 

@@ -43,7 +43,7 @@ export async function createProject(p: Partial<Project>, templateId = 'vacio') {
   return project;
 }
 
-export async function nextOrder(table: 'chapters' | 'scenes' | 'characters' | 'places' | 'things' | 'strands' | 'parts' | 'research', filter: (x: any) => boolean) {
+export async function nextOrder(table: 'chapters' | 'scenes' | 'characters' | 'places' | 'things' | 'gallery' | 'strands' | 'parts' | 'research', filter: (x: any) => boolean) {
   const items = await (db[table] as any).filter(filter).toArray();
   return items.reduce((m: number, x: any) => Math.max(m, x.order ?? 0), -1) + 1;
 }
@@ -92,11 +92,11 @@ export async function addCharacter(projectId: string, kind: 'main' | 'secondary'
   return c;
 }
 
-export async function addElement(table: 'places' | 'things', projectId: string, name: string) {
+export async function addElement(table: 'places' | 'things' | 'gallery', projectId: string, name: string) {
   const order = await nextOrder(table, (c) => c.projectId === projectId);
   const base = { id: uid(), projectId, name, group: '', description: '', images: [], order, createdAt: Date.now() };
   if (table === 'places') await db.places.add({ ...base, nation: '', region: '', city: '' } as Place);
-  else await db.things.add(base as Thing);
+  else await db[table].add(base as Thing);
   touchProject(projectId);
   return base.id;
 }
@@ -171,7 +171,7 @@ export function sortManuscript<P extends { id: string; order: number }, C extend
   return chs.map((c) => ({ chapter: c, scenes: scenes.filter((s) => s.chapterId === c.id).sort((a, b) => a.order - b.order) }));
 }
 
-export async function reorder(table: 'chapters' | 'scenes' | 'characters' | 'places' | 'things' | 'strands' | 'parts' | 'research', ids: string[]) {
+export async function reorder(table: 'chapters' | 'scenes' | 'characters' | 'places' | 'things' | 'gallery' | 'strands' | 'parts' | 'research', ids: string[]) {
   await db.transaction('rw', db[table] as any, async () => {
     for (let i = 0; i < ids.length; i++) await (db[table] as any).update(ids[i], { order: i });
   });

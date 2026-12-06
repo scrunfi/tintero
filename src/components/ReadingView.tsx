@@ -49,12 +49,14 @@ export function characterItem(c: Character, sections: { key: string; title: stri
   };
 }
 
-export function elementItem(x: Place | Thing): ReadingItem {
+export function elementItem(x: Place | Thing, allImages = false): ReadingItem {
   const where = 'nation' in x ? [x.city, x.region, x.nation].filter(Boolean).join(', ') : '';
+  const blocks = stripHtml(x.description) ? [{ title: '', html: x.description }] : [];
+  if (allImages && x.images.length > 1) blocks.push({ title: 'Imágenes', html: x.images.slice(1).map((im) => `<p><img src="${im.data}" alt="" class="rv-img"/>${im.caption?.trim() ? `<br/><em>${escapeHtml(im.caption)}</em>` : ''}</p>`).join('') });
   return {
-    id: x.id, title: x.name, image: x.images[0]?.data,
+    id: x.id, title: x.name || 'Sin título', image: x.images[0]?.data,
     subtitle: [where, x.group].filter(Boolean).join(' · '),
-    blocks: stripHtml(x.description) ? [{ title: '', html: x.description }] : [],
+    blocks,
   };
 }
 

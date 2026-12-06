@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useCharacters, usePid, usePlaces, useThings } from '../hooks';
+import { useCharacters, useGallery, usePid, usePlaces, useThings } from '../hooks';
+import { stripHtml } from '../lib/util';
 import { addElement, reorder } from '../lib/data';
 import { Empty, PromptModal, useDragList } from '../components/ui';
 import ReadingView, { elementItem } from '../components/ReadingView';
@@ -24,20 +25,29 @@ export function ViewToggle({ mode, setMode }: { mode: ViewMode; setMode: (m: Vie
   );
 }
 
-export default function Elements({ kind }: { kind: 'places' | 'things' }) {
+export type ElementKind = 'places' | 'things' | 'gallery';
+
+const TEXT: Record<ElementKind, { title: string; one: string; route: string; hint: string }> = {
+  places: { title: 'Lugares', one: 'Nuevo lugar', route: 'lugares', hint: 'Los escenarios donde transcurre la historia: países, ciudades, casas, habitaciones…' },
+  things: { title: 'Objetos', one: 'Nuevo objeto', route: 'objetos', hint: 'Objetos relevantes para la trama: un arma, una carta, una joya, un mapa…' },
+  gallery: { title: 'Galería', one: 'Nueva ficha', route: 'galeria', hint: 'Imágenes que no son de un personaje, lugar u objeto: mapas, ambientación, época, inspiración, portadas… Cada ficha tiene un título, una o varias imágenes y una descripción.' },
+};
+
+export default function Elements({ kind }: { kind: ElementKind }) {
   const pid = usePid();
   const places = usePlaces(pid);
   const things = useThings(pid);
+  const gallery = useGallery(pid);
   const scenes = useOrderedScenes(pid);
   const chars = useCharacters(pid);
   const nav = useNavigate();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState('');
   const [mode, setMode] = useViewMode(kind);
-  const list: any[] = kind === 'places' ? places : things;
+  const list: any[] = kind === 'places' ? places : kind === 'things' ? things : gallery;
   const field = kind === 'places' ? 'locationIds' : 'objectIds';
   const drag = useDragList(list.map((x) => x.id), (ids) => reorder(kind, ids));
-  const title = kind === 'places' ? 'Lugares' : 'Objetos';
+  const { title, one, route, hint } = TEXT[kind];
   const shown = list.filter((x) => !filter || (x.name + ' ' + (x.city || '') + ' ' + (x.nation || '') + ' ' + x.group).toLowerCase().includes(filter.toLowerCase()));
   const groups = [...new Set(shown.map((x) => x.group || ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
 
@@ -48,15 +58,30 @@ export default function Elements({ kind }: { kind: 'places' | 'things' }) {
           <h1 className="grow">{title}</h1>
           <input className="search" placeholder="Filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <ViewToggle mode={mode} setMode={setMode} />
-          <button className="btn primary" onClick={() => setAdding(true)}>＋ Nuevo {kind === 'places' ? 'lugar' : 'objeto'}</button>
+          <button className="btn primary" onClick={() => setAdding(true)}>＋ {one}</button>
         </div>
-        <p className="hint">{kind === 'places' ? 'Los escenarios donde transcurre la historia: países, ciudades, casas, habitaciones…' : 'Objetos relevantes para la trama: un arma, una carta, una joya, un mapa…'}</p>
-        {list.length === 0 && <Empty>No hay {title.toLowerCase()} todavía.</Empty>}
-        {mode === 'lectura' && <ReadingView base={`/p/${pid}/${kind === 'places' ? 'lugares' : 'objetos'}`} items={groups.flatMap((g) => shown.filter((x) => (x.group || '') === g)).map(elementItem)} />}
+        <p className="hint">{hint}</p>
+        {list.length === 0 && <Empty>{kind === 'gallery' ? 'La galería está vacía todavía.' : `No hay ${title.toLowerCase()} todavía.`}</Empty>}
+        {mode === 'lectura' && <ReadingView base={`/p/${pid}/${route}`} items={groups.flatMap((g) => shown.filter((x) => (x.group || '') === g)).map((x) => elementItem(x, kind === 'gallery'))} />}
         {mode === 'tarjetas' && groups.map((g) => (
           <section key={g}>
             {groups.length > 1 && <h3>{g || 'Sin grupo'}</h3>}
-            <div className="ch-cards">
+            {kind === 'gallery' ? (
+              <div className="gal-cards">
+                {shown.filter((x) => (x.group || '') === g).map((x) => (
+                  <Link key={x.id} to={x.id} className="gal-card" {...drag(x.id)}>
+                    <div className="gal-cover">
+                      {x.images[0] ? <img src={x.images[0].data} alt="" /> : <span className="gal-empty">🖼<br /><span className="small">Sin imágenes</span></span>}
+                      {x.images.length > 1 && <span className="gal-count" title={`${x.images.length} imágenes`}>▣ {x.images.length}</span>}
+                    </div>
+                    <div className="gal-body">
+                      <strong className="clamp1">{x.name || 'Sin título'}</strong>
+                      {stripHtml(x.description) && <div className="small muted clamp2">{stripHtml(x.description)}</div>}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : <div className="ch-cards">
               {shown.filter((x) => (x.group || '') === g).map((x) => {
                 const sc = scenes.filter((s) => (s as any)[field].includes(x.id));
                 const it = sceneItems(sc);
@@ -84,11 +109,11 @@ export default function Elements({ kind }: { kind: 'places' | 'things' }) {
                     </>} />
                 );
               })}
-            </div>
+            </div>}
           </section>
         ))}
       </div>
-      {adding && <PromptModal title={`Nuevo ${kind === 'places' ? 'lugar' : 'objeto'}`} label="Nombre" onClose={() => setAdding(false)} onSubmit={async (name) => { const id = await addElement(kind, pid, name); nav(id); }} />}
+      {adding && <PromptModal title={one} label={kind === 'gallery' ? 'Título' : 'Nombre'} onClose={() => setAdding(false)} onSubmit={async (name) => { const id = await addElement(kind, pid, name); nav(id); }} />}
     </div>
   );
 }

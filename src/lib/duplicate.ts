@@ -41,7 +41,7 @@ export async function duplicateCharacter(id: string): Promise<string> {
   return copy.id;
 }
 
-export async function duplicateElement(table: 'places' | 'things', id: string): Promise<string> {
+export async function duplicateElement(table: 'places' | 'things' | 'gallery', id: string): Promise<string> {
   const t: any = db[table];
   const el: Place | Thing | undefined = await t.get(id);
   if (!el) throw new Error('Elemento no encontrado');

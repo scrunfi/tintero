@@ -46,7 +46,7 @@ export function useSheetMode(): ['cards' | 'reading', (m: 'cards' | 'reading') =
 }
 
 /** Imagen de perfil: la primera de la galería. Si no hay, un clic permite añadirla. */
-export function ProfileImage({ images, onChange, onOpen }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; onOpen?: () => void }) {
+export function ProfileImage({ images, onChange, onOpen, label = 'Imagen de perfil' }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; onOpen?: () => void; label?: string }) {
   const picker = useRef<HTMLInputElement>(null);
   const profile = images[0];
   const add = async (f?: File) => {
@@ -55,9 +55,9 @@ export function ProfileImage({ images, onChange, onOpen }: { images: ImageItem[]
   };
   return (
     <>
-      <figure className="cp-profile" onClick={() => (profile ? onOpen?.() : picker.current?.click())} title={profile ? 'Ver todas las imágenes' : 'Añadir imagen de perfil'}>
+      <figure className="cp-profile" onClick={() => (profile ? onOpen?.() : picker.current?.click())} title={profile ? 'Ver todas las imágenes' : 'Añadir ' + label.toLowerCase()}>
         {profile ? <img src={profile.data} alt="" /> : <div className="cp-profile-empty">＋<br /><span className="small">Añadir imagen</span></div>}
-        <figcaption>Imagen de perfil</figcaption>
+        <figcaption>{label}</figcaption>
       </figure>
       <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { add(e.target.files?.[0]); e.target.value = ''; }} />
     </>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Scene } from '../db';
-import { useChapters, useCharacters, useParts, usePid, usePlaces, useProject, useScenes, useStrands, useThings } from '../hooks';
+import { useChapters, useCharacters, useParts, usePid, usePlaces, useProject, useScenes, useStrands, useThings, useGallery } from '../hooks';
 import { saveSceneContent, sortManuscript } from '../lib/data';
 import { STATUS } from '../lib/constants';
 import { escapeRegex, fmtNum, stripHtml, uid } from '../lib/util';
@@ -58,6 +58,7 @@ export default function Search() {
   const chars = useCharacters(pid);
   const places = usePlaces(pid);
   const things = useThings(pid);
+  const gallery = useGallery(pid);
   const strands = useStrands(pid);
   const research = useLiveQuery(() => db.research.where('projectId').equals(pid).toArray(), [pid]) ?? [];
   const [params] = useSearchParams();
@@ -94,11 +95,12 @@ export default function Search() {
     for (const c of chars) add('p' + c.id, 'Personaje', c.name, `/p/${pid}/personajes/${c.id}`, [c.name, c.aka, c.role, c.summary, stripHtml(c.description), ...Object.values(c.sections).flatMap((d) => [stripHtml(d.free), ...Object.values(d.answers)])]);
     for (const c of places) add('l' + c.id, 'Lugar', c.name, `/p/${pid}/lugares/${c.id}`, [c.name, c.city, c.region, c.nation, stripHtml(c.description)]);
     for (const c of things) add('o' + c.id, 'Objeto', c.name, `/p/${pid}/objetos/${c.id}`, [c.name, stripHtml(c.description)]);
+    for (const c of gallery) add('g' + c.id, 'Galería', c.name, `/p/${pid}/galeria/${c.id}`, [c.name, c.group, stripHtml(c.description), ...c.images.map((im) => im.caption)]);
     for (const c of strands) add('h' + c.id, 'Hilo narrativo', c.name, `/p/${pid}/arquitectura`, [c.name, stripHtml(c.description)]);
     for (const c of research) add('r' + c.id, 'Investigación', c.title, `/p/${pid}/investigacion`, [c.title, c.url, stripHtml(c.content)]);
     if (p) add('arch', 'Arquitectura', 'Premisa, fábula, ambientación y notas', `/p/${pid}/arquitectura`, [stripHtml(p.premise), stripHtml(p.fabula), stripHtml(p.setting), stripHtml(p.notes)]);
     return h;
-  }, [q, cs, whole, rx, onlyScenes, scenes, chapters, chars, places, things, strands, research, p, fStatus, fLabel, fKw, fChar, fStrand]);
+  }, [q, cs, whole, rx, onlyScenes, scenes, chapters, chars, places, things, gallery, strands, research, p, fStatus, fLabel, fKw, fChar, fStrand]);
 
   const total = hits.reduce((a, x) => a + x.count, 0);
   const sceneHits = hits.filter((x) => x.sceneId);

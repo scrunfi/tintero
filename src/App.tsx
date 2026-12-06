@@ -50,6 +50,8 @@ export default function App() {
           <Route path="lugares/:eid" element={<ElementDetail kind="places" />} />
           <Route path="objetos" element={<Elements kind="things" />} />
           <Route path="objetos/:eid" element={<ElementDetail kind="things" />} />
+          <Route path="galeria" element={<Elements kind="gallery" />} />
+          <Route path="galeria/:eid" element={<ElementDetail kind="gallery" />} />
           <Route path="relaciones" element={<Relations />} />
           <Route path="capitulos" element={<Chapters />} />
           <Route path="capitulos/:chid" element={<ChapterDetail />} />

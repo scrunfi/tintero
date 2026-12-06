@@ -88,7 +88,7 @@ export function ChipSelect({ options, value, onChange, placeholder = 'Añadir…
 }
 
 /** Galería de imágenes: cuadrícula con subtítulos; la primera es la imagen de perfil; clic para verla a tamaño completo. */
-export function ImageGallery({ images, onChange, readOnly }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; readOnly?: boolean }) {
+export function ImageGallery({ images, onChange, readOnly, coverLabel = 'Imagen de perfil' }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; readOnly?: boolean; coverLabel?: string }) {
   const [view, setView] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const add = async (files: FileList | null) => {
@@ -113,10 +113,10 @@ export function ImageGallery({ images, onChange, readOnly }: { images: ImageItem
           <figure key={im.id} className="thumb">
             <div className="thumb-img">
               <img src={im.data} alt={im.caption || im.name} onClick={() => setView(i)} />
-              {i === 0 && <span className="thumb-profile">Imagen de perfil</span>}
+              {i === 0 && <span className="thumb-profile">{coverLabel}</span>}
               {!readOnly && (
                 <div className="thumb-actions">
-                  {i > 0 && <button className="icon-btn" title="Usar como imagen de perfil" onClick={() => onChange([im, ...images.filter((x) => x.id !== im.id)])}>★</button>}
+                  {i > 0 && <button className="icon-btn" title={'Usar como ' + coverLabel.toLowerCase()} onClick={() => onChange([im, ...images.filter((x) => x.id !== im.id)])}>★</button>}
                   <button className="icon-btn danger" title="Eliminar imagen" onClick={() => confirm('¿Eliminar esta imagen?') && onChange(images.filter((x) => x.id !== im.id))}>🗑</button>
                 </div>
               )}

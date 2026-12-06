@@ -75,6 +75,7 @@ export default function ProjectLayout() {
           {L('/lugares', 'Lugares', '⚑')}
           {L('/objetos', 'Objetos', '◆')}
           {L('/relaciones', 'Relaciones', '⚭')}
+          {L('/galeria', 'Galería', '▣')}
           <div className="nav-group">Escritura</div>
           {L('/capitulos', 'Capítulos', '☰')}
           <div className="binder">
