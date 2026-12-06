@@ -10,6 +10,7 @@ import { trashPart } from '../lib/trash';
 import { AdvancedMenu, EditableTitle, Empty, PromptModal, useDragList } from '../components/ui';
 import { ConvertModal } from '../components/Convert';
 import ImportDraftModal from '../components/ImportDraft';
+import { Stat } from '../components/EntityCard';
 
 export default function Chapters() {
   const pid = usePid();
@@ -187,14 +188,5 @@ function ChapterCards({ pid, list, scenes, parts, num }: { pid: string; list: Ch
         );
       })}
     </div>
-  );
-}
-
-function Stat({ icon, n, title, items }: { icon: string; n: number; title: string; items: string[] }) {
-  return (
-    <span className="ch-stat">
-      {icon} {n}
-      {items.length > 0 && <span className="ch-pop"><span className="ch-pop-title">{title}</span>{items.slice(0, 12).map((x, i) => <span key={i}>{x}</span>)}{items.length > 12 && <span className="muted">y {items.length - 12} más…</span>}</span>}
-    </span>
   );
 }

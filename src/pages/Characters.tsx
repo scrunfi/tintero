@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useCharacters, usePid, useScenes } from '../hooks';
+import { useCharacters, usePid, usePlaces } from '../hooks';
 import { addCharacter, reorder } from '../lib/data';
 import { generateName } from '../lib/names';
 import { Empty, PromptModal, useDragList } from '../components/ui';
-import type { Character, Scene } from '../db';
+import type { Character, Place } from '../db';
+import EntityCard, { sceneItems, Stat, useOrderedScenes, type OrderedScene } from '../components/EntityCard';
 import ReadingView, { characterItem, useCharacterSections } from '../components/ReadingView';
 import { useViewMode, ViewToggle } from './Elements';
 
 export default function Characters() {
   const pid = usePid();
   const chars = useCharacters(pid);
-  const scenes = useScenes(pid);
+  const scenes = useOrderedScenes(pid);
+  const places = usePlaces(pid);
   const nav = useNavigate();
   const [adding, setAdding] = useState<null | 'main' | 'secondary'>(null);
   const [filter, setFilter] = useState('');
@@ -33,8 +35,8 @@ export default function Characters() {
         {mode === 'lectura' ? (
           <ReadingView base={`/p/${pid}/personajes`} items={[...chars.filter((c) => c.kind === 'main'), ...chars.filter((c) => c.kind === 'secondary')].filter(match).map((c) => characterItem(c, sections, custom))} empty="No hay personajes." />
         ) : <>
-          <Section kind="main" title="Personajes principales" chars={chars} scenes={scenes} match={match} onAdd={() => setAdding('main')} />
-          <Section kind="secondary" title="Personajes secundarios" chars={chars} scenes={scenes} match={match} onAdd={() => setAdding('secondary')} />
+          <Section kind="main" title="Personajes principales" chars={chars} scenes={scenes} places={places} match={match} onAdd={() => setAdding('main')} />
+          <Section kind="secondary" title="Personajes secundarios" chars={chars} scenes={scenes} places={places} match={match} onAdd={() => setAdding('secondary')} />
         </>}
       </div>
       {adding && (
@@ -46,29 +48,38 @@ export default function Characters() {
   );
 }
 
-function Section({ kind, title, chars, scenes, match, onAdd }: { kind: 'main' | 'secondary'; title: string; chars: Character[]; scenes: Scene[]; match: (c: Character) => boolean; onAdd: () => void }) {
-    const list = chars.filter((c) => c.kind === kind);
-    const drag = useDragList(list.map((c) => c.id), (ids) => reorder('characters', ids));
-    return (
-      <section>
-        <div className="row"><h2 className="grow">{title}</h2><button className="btn" onClick={onAdd}>＋ Añadir</button></div>
-        {list.length === 0 ? <Empty>No hay {title.toLowerCase()}.</Empty> : (
-          <div className="card-grid">
-            {list.filter(match).map((c) => {
-              const n = scenes.filter((s) => s.characterIds.includes(c.id) || s.povId === c.id).length;
-              return (
-                <Link key={c.id} to={c.id} className="el-card" {...drag(c.id)}>
-                  {c.images[0] ? <img src={c.images[0].data} alt="" /> : <div className="avatar" style={{ background: c.color || undefined }}>{c.name.slice(0, 1).toUpperCase()}</div>}
-                  <div>
-                    <strong>{c.name}</strong>
-                    {c.role && <div className="small muted">{c.role}</div>}
-                    <div className="small muted">{n} escena{n === 1 ? '' : 's'}{c.group ? ` · ${c.group}` : ''}</div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    );
-  }
+function Section({ kind, title, chars, scenes, places, match, onAdd }: { kind: 'main' | 'secondary'; title: string; chars: Character[]; scenes: OrderedScene[]; places: Place[]; match: (c: Character) => boolean; onAdd: () => void }) {
+  const list = chars.filter((c) => c.kind === kind);
+  const drag = useDragList(list.map((c) => c.id), (ids) => reorder('characters', ids));
+  return (
+    <section>
+      <div className="row"><h2 className="grow">{title}</h2><button className="btn" onClick={onAdd}>＋ Añadir</button></div>
+      {list.length === 0 ? <Empty>No hay {title.toLowerCase()}.</Empty> : (
+        <div className="ch-cards">
+          {list.filter(match).map((c) => {
+            const sc = scenes.filter((s) => s.characterIds.includes(c.id) || s.povId === c.id);
+            const pov = sc.filter((s) => s.povId === c.id);
+            const pIds = new Set(sc.flatMap((s) => s.locationIds));
+            const pl = places.filter((p) => pIds.has(p.id));
+            const it = sceneItems(sc);
+            return (
+              <EntityCard key={c.id} to={c.id} drag={drag(c.id)}
+                kicker={kind === 'main' ? 'Personaje principal' : 'Personaje secundario'}
+                image={c.images[0]} icon={c.name.slice(0, 1).toUpperCase() || '👤'} iconColor={c.images[0] ? undefined : c.color || 'var(--accent)'}
+                status={c.status} title={c.name}
+                subtitle={[c.role, c.aka && `«${c.aka}»`].filter(Boolean).join(' · ')}
+                summary={c.summary || c.description}
+                chips={c.group ? [{ label: c.group, color: c.color || 'var(--accent)', title: 'Grupo: ' + c.group }] : []}
+                stats={<>
+                  <Stat icon="🗋" n={sc.length} title="Escenas" items={it.scenes} />
+                  <Stat icon="🔖" n={it.chapters.length} title="Capítulos" items={it.chapters} />
+                  <Stat icon="👁" n={pov.length} title="Punto de vista" items={sceneItems(pov).scenes} />
+                  <Stat icon="📍" n={pl.length} title="Lugares" items={pl.map((p) => p.name)} />
+                </>} />
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { usePid, usePlaces, useScenes, useThings } from '../hooks';
+import { useCharacters, usePid, usePlaces, useThings } from '../hooks';
 import { addElement, reorder } from '../lib/data';
-import { stripHtml } from '../lib/util';
 import { Empty, PromptModal, useDragList } from '../components/ui';
 import ReadingView, { elementItem } from '../components/ReadingView';
+import EntityCard, { sceneItems, Stat, useOrderedScenes } from '../components/EntityCard';
 
 export type ViewMode = 'tarjetas' | 'lectura';
 
@@ -28,7 +28,8 @@ export default function Elements({ kind }: { kind: 'places' | 'things' }) {
   const pid = usePid();
   const places = usePlaces(pid);
   const things = useThings(pid);
-  const scenes = useScenes(pid);
+  const scenes = useOrderedScenes(pid);
+  const chars = useCharacters(pid);
   const nav = useNavigate();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState('');
@@ -55,19 +56,32 @@ export default function Elements({ kind }: { kind: 'places' | 'things' }) {
         {mode === 'tarjetas' && groups.map((g) => (
           <section key={g}>
             {groups.length > 1 && <h3>{g || 'Sin grupo'}</h3>}
-            <div className="card-grid">
+            <div className="ch-cards">
               {shown.filter((x) => (x.group || '') === g).map((x) => {
-                const n = scenes.filter((s) => (s as any)[field].includes(x.id)).length;
+                const sc = scenes.filter((s) => (s as any)[field].includes(x.id));
+                const it = sceneItems(sc);
+                const cIds = new Set(sc.flatMap((s) => [...s.characterIds, ...(s.povId ? [s.povId] : [])]));
+                const ch = chars.filter((c) => cIds.has(c.id));
+                const other = kind === 'places' ? things : places;
+                const oIds = new Set(sc.flatMap((s) => kind === 'places' ? s.objectIds : s.locationIds));
+                const ot = other.filter((o) => oIds.has(o.id));
+                const where = kind === 'places' ? [x.city, x.region, x.nation].filter(Boolean).join(', ') : '';
                 return (
-                  <Link key={x.id} to={x.id} className="el-card" {...drag(x.id)}>
-                    {x.images[0] ? <img src={x.images[0].data} alt="" /> : <div className="avatar sq">{kind === 'places' ? '⚑' : '◆'}</div>}
-                    <div>
-                      <strong>{x.name}</strong>
-                      {kind === 'places' && <div className="small muted">{[x.city, x.region, x.nation].filter(Boolean).join(', ')}</div>}
-                      <div className="small muted clamp2">{stripHtml(x.description).slice(0, 120)}</div>
-                      <div className="small muted">{n} escena{n === 1 ? '' : 's'}</div>
-                    </div>
-                  </Link>
+                  <EntityCard key={x.id} to={x.id} drag={drag(x.id)}
+                    kicker={kind === 'places' ? 'Lugar' : 'Objeto'}
+                    image={x.images[0]} icon={kind === 'places' ? '📍' : '🗝️'}
+                    status={x.status} title={x.name}
+                    subtitle={kind === 'places' ? (where ? '🌍 ' + where : '') : ''}
+                    summary={x.description}
+                    chips={x.group ? [{ label: x.group, title: 'Grupo: ' + x.group }] : []}
+                    stats={<>
+                      <Stat icon="🗋" n={sc.length} title="Escenas" items={it.scenes} />
+                      <Stat icon="🔖" n={it.chapters.length} title="Capítulos" items={it.chapters} />
+                      <Stat icon="👤" n={ch.length} title="Personajes" items={ch.map((c) => c.name)} />
+                      {kind === 'places'
+                        ? <Stat icon="🗝️" n={ot.length} title="Objetos" items={ot.map((o) => o.name)} />
+                        : <Stat icon="📍" n={ot.length} title="Lugares" items={ot.map((o) => o.name)} />}
+                    </>} />
                 );
               })}
             </div>
