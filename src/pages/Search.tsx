@@ -91,7 +91,7 @@ export default function Search() {
     const chName = new Map(chapters.map((c) => [c.id, c.title]));
     for (const s of ordered.filter(sceneFilter)) add('s' + s.id, `Escena · ${chName.get(s.chapterId)}`, s.title, `/p/${pid}/escena/${s.id}`, [s.title, s.synopsis, stripHtml(s.content), stripHtml(s.notes)], s.id);
     if (onlyScenes || filtersOn) return h;
-    for (const c of chapters) add('c' + c.id, 'Capítulo', c.title, `/p/${pid}/capitulos/${c.id}`, [c.title, stripHtml(c.reason), stripHtml(c.notes)]);
+    for (const c of chapters) add('c' + c.id, 'Capítulo', c.title, `/p/${pid}/capitulos/${c.id}`, [c.title, stripHtml(c.reason), stripHtml(c.change || ''), stripHtml(c.notes)]);
     for (const c of chars) add('p' + c.id, 'Personaje', c.name, `/p/${pid}/personajes/${c.id}`, [c.name, c.aka, c.role, c.summary, stripHtml(c.description), ...Object.values(c.sections).flatMap((d) => [stripHtml(d.free), ...Object.values(d.answers)])]);
     for (const c of places) add('l' + c.id, 'Lugar', c.name, `/p/${pid}/lugares/${c.id}`, [c.name, c.city, c.region, c.nation, stripHtml(c.description)]);
     for (const c of things) add('o' + c.id, 'Objeto', c.name, `/p/${pid}/objetos/${c.id}`, [c.name, stripHtml(c.description)]);

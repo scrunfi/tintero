@@ -133,6 +133,8 @@ export interface Part { id: string; projectId: string; title: string; order: num
 
 export interface Chapter {
   id: string; projectId: string; partId: string | null; title: string; reason: string; notes: string;
+  /** Qué cambia entre el inicio y el final del capítulo. */
+  change?: string;
   order: number; createdAt: number;
 }
 

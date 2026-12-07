@@ -79,8 +79,18 @@ export default function ChapterDetail() {
           <button className={tab === 'notas' ? 'on' : ''} onClick={() => setTab('notas')}>Notas</button>
         </div>
         {tab === 'motivo' && <>
-          <p className="hint">¿Por qué existe este capítulo? ¿Qué aporta a la historia? ¿Qué cambia entre su inicio y su final?</p>
-          <RichEditor key={ch.id + 'r'} value={ch.reason} toolbar="full" className="paper" onSave={(reason) => db.chapters.update(ch.id, { reason })} />
+          <div className="ch-reason">
+            <div>
+              <h3>Motivo del capítulo</h3>
+              <p className="hint">¿Por qué existe este capítulo? ¿Qué aporta a la historia?</p>
+              <RichEditor key={ch.id + 'r'} value={ch.reason} toolbar="full" className="paper" onSave={(reason) => db.chapters.update(ch.id, { reason })} />
+            </div>
+            <div>
+              <h3>Qué cambia (inicio → fin)</h3>
+              <p className="hint">¿Cómo están las cosas al empezar el capítulo y cómo quedan al terminar?</p>
+              <RichEditor key={ch.id + 'c'} value={ch.change || ''} toolbar="full" className="paper" onSave={(change) => db.chapters.update(ch.id, { change })} />
+            </div>
+          </div>
         </>}
         {tab === 'notas' && <RichEditor key={ch.id + 'n'} value={ch.notes} toolbar="full" className="paper" placeholder="Notas del capítulo…" onSave={(notes) => db.chapters.update(ch.id, { notes })} />}
         {tab === 'escenas' && <>

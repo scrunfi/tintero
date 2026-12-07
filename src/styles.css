@@ -744,3 +744,7 @@ img.ch-card-ico { object-fit: cover; }
 .ch-card:hover .ch-card-actions { opacity: 1; }
 .ch-totals { margin-right: 6px; }
 .cp-thumb.zoomable, .cp-profile img { cursor: zoom-in; }
+.ch-reason { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.ch-reason > div { min-width: 0; }
+.ch-reason h3 { margin: 0 0 4px; }
+@media (max-width: 900px) { .ch-reason { grid-template-columns: 1fr; } }

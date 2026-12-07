@@ -13,7 +13,7 @@ export type Level = 'part' | 'chapter' | 'scene';
 export const LEVEL_NAME: Record<Level, string> = { part: 'parte', chapter: 'capítulo', scene: 'escena' };
 
 const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
-const hasText = (html: string) => !!stripHtml(html || '').trim();
+const hasText = (html?: string) => !!stripHtml(html || '').trim();
 
 async function partsOf(pid: string) { return (await db.parts.where('projectId').equals(pid).toArray()).sort(byOrder); }
 async function chaptersIn(pid: string, partId: string | null) {
@@ -68,6 +68,7 @@ const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
 function chapterNotesHtml(ch: Chapter) {
   let html = '';
   if (hasText(ch.reason)) html += `<p><strong>Motivo del capítulo «${ch.title}»:</strong></p>${ch.reason}`;
+  if (hasText(ch.change)) html += `<p><strong>Qué cambia en el capítulo «${ch.title}» (inicio → fin):</strong></p>${ch.change}`;
   if (hasText(ch.notes)) html += `<p><strong>Notas del capítulo «${ch.title}»:</strong></p>${ch.notes}`;
   return html;
 }
@@ -106,7 +107,7 @@ async function mergeScenes(scenes: Scene[], title: string, extraNotes = ''): Pro
 
 /** Un capítulo «vacío»: sin texto en sus escenas ni en su motivo/notas. */
 export async function chapterIsEmpty(ch: Chapter) {
-  if (hasText(ch.reason) || hasText(ch.notes)) return false;
+  if (hasText(ch.reason) || hasText(ch.change) || hasText(ch.notes)) return false;
   const scenes = await scenesIn(ch.id);
   return scenes.every((s) => !s.words && !s.synopsis?.trim() && !hasText(s.notes));
 }
@@ -117,7 +118,7 @@ export const sceneIsEmpty = (s: Scene) => !s.words && !s.synopsis?.trim() && !ha
 async function dropIfEmpty(chapterId: string) {
   const ch = await db.chapters.get(chapterId);
   if (!ch) return;
-  if ((await db.scenes.where('chapterId').equals(chapterId).count()) === 0 && !hasText(ch.reason) && !hasText(ch.notes)) await db.chapters.delete(chapterId);
+  if ((await db.scenes.where('chapterId').equals(chapterId).count()) === 0 && !hasText(ch.reason) && !hasText(ch.change) && !hasText(ch.notes)) await db.chapters.delete(chapterId);
 }
 
 async function backup(pid: string, what: string) {
