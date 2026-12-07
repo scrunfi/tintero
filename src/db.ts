@@ -46,6 +46,8 @@ export interface Project {
   premise: string;
   fabula: string;
   setting: string;
+  /** Reglas del mundo: cómo funciona el universo de la historia (magia, tecnología, leyes, límites). */
+  worldRules?: string;
   notes: string;
   wordGoal: number;
   dailyGoal: number;

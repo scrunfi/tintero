@@ -415,7 +415,7 @@ export async function buildBibleHtml(projectId: string) {
   const ms = await orderedManuscript(projectId);
   const sec = (t: string, h: string) => (stripHtml(h) ? `<h3>${t}</h3>${h}` : '');
   let b = `<h1>${escapeHtml(p.title)}</h1><p><em>Biblia del proyecto</em></p>`;
-  b += `<h2>Arquitectura</h2>${sec('Premisa', p.premise)}${sec('Fábula', p.fabula)}${sec('Ambientación', p.setting)}`;
+  b += `<h2>Arquitectura</h2>${sec('Premisa', p.premise)}${sec('Fábula', p.fabula)}${sec('Ambientación', p.setting)}${sec('Reglas del mundo', p.worldRules || '')}`;
   if (strands.length) b += `<h3>Hilos narrativos</h3>` + strands.map((s) => `<h4>${escapeHtml(s.name)}</h4>${s.description}`).join('');
   const sections = [...CHARACTER_SECTIONS, ...(p.extraSections || []).map((x) => ({ ...x, hint: '' }))];
   b += `<h2>Personajes principales</h2>`;

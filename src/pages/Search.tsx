@@ -98,7 +98,7 @@ export default function Search() {
     for (const c of gallery) add('g' + c.id, 'Galería', c.name, `/p/${pid}/galeria/${c.id}`, [c.name, c.group, stripHtml(c.description), ...c.images.map((im) => im.caption)]);
     for (const c of strands) add('h' + c.id, 'Hilo narrativo', c.name, `/p/${pid}/arquitectura`, [c.name, stripHtml(c.description)]);
     for (const c of research) add('r' + c.id, 'Investigación', c.title, `/p/${pid}/investigacion`, [c.title, c.url, stripHtml(c.content)]);
-    if (p) add('arch', 'Arquitectura', 'Premisa, fábula, ambientación y notas', `/p/${pid}/arquitectura`, [stripHtml(p.premise), stripHtml(p.fabula), stripHtml(p.setting), stripHtml(p.notes)]);
+    if (p) add('arch', 'Arquitectura', 'Premisa, fábula, ambientación, reglas del mundo y notas', `/p/${pid}/arquitectura`, [stripHtml(p.premise), stripHtml(p.fabula), stripHtml(p.setting), stripHtml(p.worldRules || ''), stripHtml(p.notes)]);
     return h;
   }, [q, cs, whole, rx, onlyScenes, scenes, chapters, chars, places, things, gallery, strands, research, p, fStatus, fLabel, fKw, fChar, fStrand]);
 

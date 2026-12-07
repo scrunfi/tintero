@@ -12,6 +12,7 @@ const TABS = [
   { key: 'premise', title: 'Premisa', hint: 'La idea central de la historia en pocas frases: quién quiere qué, qué se lo impide y qué está en juego.' },
   { key: 'fabula', title: 'Fábula', hint: 'Los acontecimientos de la historia en orden cronológico, de principio a fin, tal como sucedieron.' },
   { key: 'setting', title: 'Ambientación', hint: 'Época, lugar geográfico y contexto social, político y cultural en el que transcurre la historia.' },
+  { key: 'worldRules', title: 'Reglas del mundo', hint: 'Cómo funciona el mundo de la historia: sus leyes, la magia o la tecnología, lo que es posible y lo que no, y lo que cuesta romper esas reglas.' },
   { key: 'strands', title: 'Hilos narrativos', hint: 'Las líneas argumentales (trama principal, subtramas) que se entrelazan a lo largo de la novela.' },
   { key: 'notes', title: 'Notas generales', hint: 'Todo lo que quieras recordar sobre el proyecto.' },
 ] as const;
@@ -29,7 +30,7 @@ export default function Architecture() {
         <div className="tabs">{TABS.map((x) => <button key={x.key} className={tab === x.key ? 'on' : ''} onClick={() => setTab(x.key)}>{x.title}</button>)}</div>
         <p className="hint">{t.hint}</p>
         {tab === 'strands' ? <Strands pid={pid} /> : (
-          <RichEditor key={tab} value={(p as any)[tab]} toolbar="full" className="paper" placeholder={t.hint}
+          <RichEditor key={tab} value={(p as any)[tab] || ''} toolbar="full" className="paper" placeholder={t.hint}
             onSave={(html) => db.projects.update(pid, { [tab]: html, updatedAt: Date.now() } as any)} />
         )}
       </div>

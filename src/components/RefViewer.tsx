@@ -22,7 +22,7 @@ export default function RefViewer({ pid, exclude }: { pid: string; exclude?: str
   let html = '';
   let img = '';
   if (kind === 'arch') {
-    title = { premise: 'Premisa', fabula: 'Fábula', setting: 'Ambientación', notes: 'Notas generales' }[id] || '';
+    title = { premise: 'Premisa', fabula: 'Fábula', setting: 'Ambientación', worldRules: 'Reglas del mundo', notes: 'Notas generales' }[id] || '';
     html = (p as any)[id] || '';
   } else if (kind === 'c') {
     const c = chars.find((x) => x.id === id);
@@ -61,7 +61,7 @@ export default function RefViewer({ pid, exclude }: { pid: string; exclude?: str
       <select value={sel} onChange={(e) => choose(e.target.value)}>
         <option value="">Elige un documento de referencia…</option>
         <optgroup label="Arquitectura">
-          <option value="arch:premise">Premisa</option><option value="arch:fabula">Fábula</option><option value="arch:setting">Ambientación</option><option value="arch:notes">Notas generales</option>
+          <option value="arch:premise">Premisa</option><option value="arch:fabula">Fábula</option><option value="arch:setting">Ambientación</option><option value="arch:worldRules">Reglas del mundo</option><option value="arch:notes">Notas generales</option>
         </optgroup>
         {chars.length > 0 && <optgroup label="Personajes">{chars.map((c) => <option key={c.id} value={'c:' + c.id}>{c.name}</option>)}</optgroup>}
         {places.length > 0 && <optgroup label="Lugares">{places.map((c) => <option key={c.id} value={'l:' + c.id}>{c.name}</option>)}</optgroup>}
