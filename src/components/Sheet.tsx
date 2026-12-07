@@ -4,6 +4,7 @@ import { db, type ImageItem, type SceneStatus } from '../db';
 import { PALETTE, STATUS } from '../lib/constants';
 import { trashEvent } from '../lib/trash';
 import { resizeImage, uid } from '../lib/util';
+import { ImageViewer } from './ui';
 
 /** Piezas comunes de las fichas (personajes, lugares, objetos) al estilo bibisco 6. */
 
@@ -45,9 +46,10 @@ export function useSheetMode(): ['cards' | 'reading', (m: 'cards' | 'reading') =
   return [mode, (m) => { setMode(m); localStorage.setItem('tintero.charMode', m); }];
 }
 
-/** Imagen de perfil: la primera de la galería. Si no hay, un clic permite añadirla. */
-export function ProfileImage({ images, onChange, onOpen, label = 'Imagen de perfil' }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; onOpen?: () => void; label?: string }) {
+/** Imagen de perfil: la primera de la galería. Un clic la abre en grande; si no hay, permite añadirla. */
+export function ProfileImage({ images, onChange, label = 'Imagen de perfil' }: { images: ImageItem[]; onChange: (imgs: ImageItem[]) => void; label?: string }) {
   const picker = useRef<HTMLInputElement>(null);
+  const [viewing, setViewing] = useState(false);
   const profile = images[0];
   const add = async (f?: File) => {
     if (!f) return;
@@ -55,7 +57,8 @@ export function ProfileImage({ images, onChange, onOpen, label = 'Imagen de perf
   };
   return (
     <>
-      <figure className="cp-profile" onClick={() => (profile ? onOpen?.() : picker.current?.click())} title={profile ? 'Ver todas las imágenes' : 'Añadir ' + label.toLowerCase()}>
+      {viewing && <ImageViewer images={images} onClose={() => setViewing(false)} />}
+      <figure className="cp-profile" onClick={() => (profile ? setViewing(true) : picker.current?.click())} title={profile ? 'Ver en grande' : 'Añadir ' + label.toLowerCase()}>
         {profile ? <img src={profile.data} alt="" /> : <div className="cp-profile-empty">＋<br /><span className="small">Añadir imagen</span></div>}
         <figcaption>{label}</figcaption>
       </figure>

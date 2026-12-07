@@ -8,7 +8,7 @@ import { trashElement } from '../lib/trash';
 import { duplicateElement } from '../lib/duplicate';
 import { stripHtml } from '../lib/util';
 import RichEditor from '../components/RichEditor';
-import { EditableTitle, ImageGallery, TextField } from '../components/ui';
+import { EditableTitle, ImageGallery, ImageViewer, TextField } from '../components/ui';
 import { EventsBox, Panel, ProfileImage, SheetMenu, StatusButton, ViewToggle, useSheetMode } from '../components/Sheet';
 import { ScenesOf } from './CharacterDetail';
 import type { ElementKind } from './Elements';
@@ -22,6 +22,7 @@ export default function ElementDetail({ kind }: { kind: ElementKind }) {
   const [mode, setMode] = useSheetMode();
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [showData, setShowData] = useState(false);
+  const [zoom, setZoom] = useState(false);
   const el = useLiveQuery(() => (db[kind] as any).get(eid!), [eid, kind]) as (Place & Thing) | undefined;
   if (!el) return null;
   const table: any = db[kind];
@@ -37,14 +38,14 @@ export default function ElementDetail({ kind }: { kind: ElementKind }) {
   const hasDesc = !!stripHtml(el.description);
   const isOpen = (k: string, def: boolean) => open[k] ?? def;
   const toggle = (k: string, def: boolean) => setOpen({ ...open, [k]: !isOpen(k, def) });
-  const showImages = () => { setOpen({ ...open, images: true }); setTimeout(() => document.getElementById('cp-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
   const changeMode = (m: 'cards' | 'reading') => { setMode(m); setOpen({}); };
 
   return (
     <div className="page scroll-y">
       <div className="page-inner wide char-page">
+        {zoom && <ImageViewer images={el.images} onClose={() => setZoom(false)} />}
         <header className="cp-header">
-          {el.images[0] ? <img className="cp-thumb" src={el.images[0].data} alt="" /> : <div className="cp-thumb avatar sq">{icon}</div>}
+          {el.images[0] ? <img className="cp-thumb zoomable" title="Ver en grande" onClick={() => setZoom(true)} src={el.images[0].data} alt="" /> : <div className="cp-thumb avatar sq">{icon}</div>}
           <div className="grow">
             <div className="crumb"><Link to={`/p/${pid}/${route}`}>{isPlace ? 'Lugares' : isGallery ? 'Galería' : 'Objetos'}</Link> › {el.name || (isGallery ? 'Sin título' : 'Sin nombre')}</div>
             <div className="row tight wrap">
@@ -70,7 +71,7 @@ export default function ElementDetail({ kind }: { kind: ElementKind }) {
               {el.group && <span className="cp-group"><i className="dot" />{el.group}</span>}
               <span className="small muted">{isGallery ? `${el.images.length} ${el.images.length === 1 ? 'imagen' : 'imágenes'}` : `${isPlace ? 'Lugar' : 'Objeto'} · ${nScenes} ${nScenes === 1 ? 'escena' : 'escenas'}`}</span>
             </div>
-            <ProfileImage images={el.images} onChange={(images) => up({ images })} onOpen={showImages} label={isGallery ? 'Portada' : undefined} />
+            <ProfileImage images={el.images} onChange={(images) => up({ images })} label={isGallery ? 'Portada' : undefined} />
 
             <div className="cp-box">
               <button className="cp-box-head" onClick={() => setShowData(!showData)}><span className="grow">Datos</span><span className="muted">{showData ? '▴' : '▾'}</span></button>

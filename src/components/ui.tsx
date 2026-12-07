@@ -97,14 +97,6 @@ export function ImageGallery({ images, onChange, readOnly, coverLabel = 'Imagen 
     for (const f of Array.from(files)) added.push({ id: uid(), name: f.name, data: await resizeImage(f), caption: '' });
     onChange([...images, ...added]);
   };
-  const cur = view !== null ? images[view] : null;
-  const go = (d: number) => setView((v) => (v === null || !images.length ? v : (v + d + images.length) % images.length));
-  useEffect(() => {
-    if (view === null) return;
-    const k = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [view === null, images.length]);
   return (
     <div>
       {readOnly && !images.length && <p className="muted small">No hay imágenes.</p>}
@@ -128,16 +120,31 @@ export function ImageGallery({ images, onChange, readOnly, coverLabel = 'Imagen 
         {!readOnly && <button className="thumb add" onClick={() => input.current?.click()}>＋<br /><span className="small">Añadir imagen<br />(o arrastra aquí)</span></button>}
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
-      {cur && (
-        <Modal title={`${cur.caption || cur.name}  ·  ${view! + 1} / ${images.length}`} onClose={() => setView(null)} wide>
-          <div className="viewer">
-            {images.length > 1 && <button className="viewer-nav left" title="Anterior (←)" onClick={() => go(-1)}>‹</button>}
-            <img src={cur.data} alt={cur.caption} />
-            {images.length > 1 && <button className="viewer-nav right" title="Siguiente (→)" onClick={() => go(1)}>›</button>}
-          </div>
-        </Modal>
-      )}
+      {view !== null && <ImageViewer images={images} start={view} onClose={() => setView(null)} />}
     </div>
+  );
+}
+
+/** Visor de imágenes a tamaño grande, con navegación (← →) si hay varias. */
+export function ImageViewer({ images, start = 0, onClose }: { images: ImageItem[]; start?: number; onClose: () => void }) {
+  const [view, setView] = useState(start);
+  const n = images.length;
+  const go = (d: number) => setView((v) => (n ? (v + d + n) % n : v));
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [n]);
+  const cur = images[Math.min(view, n - 1)];
+  if (!cur) return null;
+  return (
+    <Modal title={`${cur.caption || cur.name}${n > 1 ? `  ·  ${Math.min(view, n - 1) + 1} / ${n}` : ''}`} onClose={onClose} wide>
+      <div className="viewer">
+        {n > 1 && <button className="viewer-nav left" title="Anterior (←)" onClick={() => go(-1)}>‹</button>}
+        <img src={cur.data} alt={cur.caption} />
+        {n > 1 && <button className="viewer-nav right" title="Siguiente (→)" onClick={() => go(1)}>›</button>}
+      </div>
+    </Modal>
   );
 }
 

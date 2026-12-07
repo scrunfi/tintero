@@ -743,3 +743,4 @@ img.ch-card-ico { object-fit: cover; }
 .ch-card-actions { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; opacity: 0; transition: opacity .15s; }
 .ch-card:hover .ch-card-actions { opacity: 1; }
 .ch-totals { margin-right: 6px; }
+.cp-thumb.zoomable, .cp-profile img { cursor: zoom-in; }

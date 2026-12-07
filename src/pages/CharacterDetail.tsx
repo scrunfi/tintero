@@ -9,7 +9,7 @@ import { EventsBox, ProfileImage, SheetMenu, StatusButton, ViewToggle, useSheetM
 import { escapeHtml, stripHtml, uid } from '../lib/util';
 import { duplicateCharacter } from '../lib/duplicate';
 import RichEditor from '../components/RichEditor';
-import { ColorPicker, EditableTitle, ImageGallery, PromptModal, TextField } from '../components/ui';
+import { ColorPicker, EditableTitle, ImageGallery, ImageViewer, PromptModal, TextField } from '../components/ui';
 
 const EMPTY_SECTION: SectionData = { mode: 'interview', answers: {}, free: '' };
 
@@ -36,6 +36,7 @@ export default function CharacterDetail() {
   const [showData, setShowData] = useState(false);
   const [tabs, setTabs] = useState<Record<string, string>>({});
   const [newStage, setNewStage] = useState(false);
+  const [zoom, setZoom] = useState(false);
   if (!c || !p) return null;
   const up = (patch: Partial<Character>) => db.characters.update(c.id, patch);
   const stages = c.stages || [];
@@ -80,7 +81,6 @@ export default function CharacterDetail() {
   const toggle = (k: string, i: number) => setOpen({ ...open, [k]: !isOpen(k, i) });
   const dotColor = (done: number, total: number) => STATUS[done === 0 ? 'todo' : done >= total ? 'done' : 'progress'].color;
 
-  const showImages = () => { setOpen({ ...open, images: true }); setTimeout(() => document.getElementById('cp-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
 
   const readingBody = (key: string) => {
     if (key === 'desc') return stripHtml(cur.description) ? <div className="prose cp-read" dangerouslySetInnerHTML={{ __html: cur.description }} /> : null;
@@ -97,8 +97,9 @@ export default function CharacterDetail() {
   return (
     <div className="page scroll-y">
       <div className="page-inner wide char-page">
+        {zoom && <ImageViewer images={c.images} onClose={() => setZoom(false)} />}
         <header className="cp-header">
-          {profile ? <img className="cp-thumb" src={profile.data} alt="" /> : <div className="cp-thumb avatar" style={{ background: c.color || undefined }}>{c.name.slice(0, 1).toUpperCase()}</div>}
+          {profile ? <img className="cp-thumb zoomable" title="Ver en grande" onClick={() => setZoom(true)} src={profile.data} alt="" /> : <div className="cp-thumb avatar" style={{ background: c.color || undefined }}>{c.name.slice(0, 1).toUpperCase()}</div>}
           <div className="grow">
             <div className="crumb"><Link to={`/p/${pid}/personajes`}>Personajes</Link> › {c.name || 'Sin nombre'}</div>
             <EditableTitle value={c.name} onSave={(name) => up({ name })} className="h1 cp-name" />
@@ -129,7 +130,7 @@ export default function CharacterDetail() {
               {c.group && <span className="cp-group"><i className="dot" style={{ background: c.color || 'var(--accent)' }} />{c.group}</span>}
               <span className="small muted">{c.kind === 'main' ? 'Principal' : 'Secundario'}{c.role && ` · ${c.role}`}</span>
             </div>
-            <ProfileImage key={stage?.id ?? 'base'} images={cur.images} onChange={setImages} onOpen={showImages} />
+            <ProfileImage key={stage?.id ?? 'base'} images={cur.images} onChange={setImages} />
             {stage ? (stage.summary && <p className="cp-summary">{stage.summary}</p>) : c.summary && !showData && <p className="cp-summary">{c.summary}</p>}
 
             <div className="cp-box">
