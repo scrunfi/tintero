@@ -748,3 +748,8 @@ img.ch-card-ico { object-fit: cover; }
 .ch-reason > div { min-width: 0; }
 .ch-reason h3 { margin: 0 0 4px; }
 @media (max-width: 900px) { .ch-reason { grid-template-columns: 1fr; } }
+
+/* Avisos de la app instalable (versión nueva / lista sin conexión) */
+.pwa-toast { position: fixed; right: 18px; bottom: 18px; z-index: 1000; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  max-width: calc(100vw - 36px); padding: 10px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }

@@ -1,1 +1,0 @@
-{ "name": "Tintero", "short_name": "Tintero", "start_url": "./", "display": "standalone", "background_color": "#f6efe4", "theme_color": "#7a4b2a", "lang": "es", "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

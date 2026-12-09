@@ -300,7 +300,11 @@ export function startSync() {
     if (event === 'PASSWORD_RECOVERY') setState({ recovery: true });
     onSession(session);
   });
-  window.addEventListener('online', () => syncNow());
+  window.addEventListener('online', () => {
+    // Si la app se abrió sin red con el token caducado, la sesión puede no haberse cargado aún.
+    if (!state.session) supabase.auth.getSession().then(({ data }) => onSession(data.session));
+    else syncNow();
+  });
   window.addEventListener('offline', () => state.session && setState({ status: 'offline' }));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); else pushNowIfPending(); });
   window.addEventListener('pagehide', () => pushNowIfPending());

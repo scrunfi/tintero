@@ -26,6 +26,7 @@ import { purgeOld } from './lib/trash';
 import { runAutoBackup } from './lib/backup';
 import { useSettings } from './settings';
 import { PasswordRecovery } from './components/Account';
+import UpdatePrompt from './components/UpdatePrompt';
 
 export default function App() {
   const { s } = useSettings();
@@ -39,6 +40,7 @@ export default function App() {
   return (
     <HashRouter>
       <PasswordRecovery />
+      <UpdatePrompt />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/p/:pid" element={<ProjectLayout />}>

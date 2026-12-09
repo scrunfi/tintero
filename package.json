@@ -10,6 +10,12 @@
     "deploy": "npm run build && node scripts-deploy.mjs"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/literata": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
     "@supabase/supabase-js": "^2.119.2",
     "@tiptap/core": "^2.10.3",
     "@tiptap/extension-character-count": "^2.10.3",
@@ -35,6 +41,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "~5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { resetPassword, setNewPassword, signIn, signOut, signUp, syncNow, useSync } from '../lib/sync';
 import { fmtDate } from '../lib/util';
 import { Modal } from './ui';
+import { InstallButton } from './UpdatePrompt';
 
 export function SyncBadge({ onClick, compact }: { onClick: () => void; compact?: boolean }) {
   const s = useSync();
@@ -9,7 +10,7 @@ export function SyncBadge({ onClick, compact }: { onClick: () => void; compact?:
     off: { ico: '☁', txt: 'Sin sincronizar', cls: 'muted' },
     syncing: { ico: '⟳', txt: 'Sincronizando…', cls: 'spin' },
     ok: { ico: '✓', txt: s.pending ? `${s.pending} cambios por subir` : 'Sincronizado', cls: 'ok' },
-    offline: { ico: '⚠', txt: 'Sin conexión', cls: 'warn' },
+    offline: { ico: '⚠', txt: s.pending ? `Sin conexión · ${s.pending} por subir` : 'Sin conexión', cls: 'warn' },
     error: { ico: '⚠', txt: 'Error de sincronización', cls: 'warn' },
   }[s.status];
   return (
@@ -45,9 +46,11 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
           {s.pending > 0 && <div className="small muted">{s.pending} cambios pendientes de subir</div>}
           {s.message && <div className="small danger">{s.message}</div>}
         </div>
+        {s.status === 'offline' && <p className="small muted">Sin conexión puedes seguir escribiendo con normalidad: todo se guarda en este dispositivo y se subirá solo en cuanto vuelva internet.</p>}
         <p className="small muted">Si editas la misma escena en dos dispositivos sin conexión a la vez, se conserva la última versión que llegue a la nube. Usa las instantáneas antes de cambios grandes.</p>
         <div className="row wrap">
           <button className="btn primary" disabled={s.status === 'syncing'} onClick={() => syncNow()}>⟳ Sincronizar ahora</button>
+          <InstallButton />
           <span className="grow" />
           <button className="btn" onClick={() => run(async () => {
             const wipe = confirm('¿Borrar también los proyectos guardados en ESTE dispositivo?\n\nAceptar: se borran de este dispositivo (siguen en la nube).\nCancelar: se quedan aquí, pero dejarán de sincronizarse.');
