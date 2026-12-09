@@ -3,6 +3,7 @@ import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Page
 import { db, type Character, type CompileSettings, type Project } from '../db';
 import { orderedManuscript } from './data';
 import { CHARACTER_SECTIONS } from './constants';
+import { compiledToMobi } from './mobi';
 import { download, safeName, stripHtml, toRoman, numberToWords, cap, escapeHtml } from './util';
 
 export interface CompiledChapter { id: string; part?: string; heading: string; scenes: { title: string; html: string }[] }
@@ -441,12 +442,13 @@ export async function buildBibleHtml(projectId: string) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(p.title)} — Biblia</title><style>body{font-family:Georgia,serif;max-width:46em;margin:0 auto;padding:2em;line-height:1.5}h1{font-size:2em}h2{border-bottom:1px solid #999;margin-top:2em;page-break-before:always}h1+p+h2{page-break-before:avoid}h4{margin-bottom:.3em}</style></head><body>${b}</body></html>`;
 }
 
-export async function exportManuscript(projectId: string, format: 'docx' | 'epub' | 'pdf' | 'html' | 'md' | 'txt', s: CompileSettings, chapterIds?: string[]) {
+export async function exportManuscript(projectId: string, format: 'docx' | 'epub' | 'mobi' | 'pdf' | 'html' | 'md' | 'txt', s: CompileSettings, chapterIds?: string[]) {
   const c = await compile(projectId, s, chapterIds);
   const name = safeName(c.project.title);
   switch (format) {
     case 'docx': return download(`${name}.docx`, await compiledToDocx(c, s));
     case 'epub': return download(`${name}.epub`, await compiledToEpub(c, s));
+    case 'mobi': return download(`${name}.mobi`, await compiledToMobi(c, s));
     case 'pdf': return printHtml(fullHtml(c, s));
     case 'html': return download(`${name}.html`, fullHtml(c, s), 'text/html;charset=utf-8');
     case 'md': return download(`${name}.md`, compiledToMarkdown(c, s), 'text/markdown;charset=utf-8');

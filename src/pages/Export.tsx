@@ -11,6 +11,7 @@ import { download, safeName } from '../lib/util';
 const FORMATS = [
   { id: 'docx', name: 'Word (.docx)', desc: 'Para editoriales, correctores y concursos.' },
   { id: 'epub', name: 'ePub', desc: 'Libro electrónico para lectores y tiendas.' },
+  { id: 'mobi', name: 'Kindle (.mobi)', desc: 'Para pasarlo al Kindle por cable USB (carpeta «documents»). Para «Enviar a Kindle» usa ePub.' },
   { id: 'pdf', name: 'PDF', desc: 'Abre el diálogo de impresión: elige «Guardar como PDF».' },
   { id: 'html', name: 'Página web (.html)', desc: 'Un único archivo HTML con estilo.' },
   { id: 'md', name: 'Markdown (.md)', desc: 'Texto con formato ligero.' },
