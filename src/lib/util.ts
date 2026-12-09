@@ -50,7 +50,19 @@ export function download(filename: string, data: Blob | string, mime = 'text/pla
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  // Firefox puede tardar en recoger el archivo (p. ej. si pregunta qué hacer con él): no liberarlo antes.
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/** Aviso breve abajo a la derecha. */
+export function notify(msg: string, error = false) {
+  document.querySelectorAll('.save-toast').forEach((n) => n.remove());
+  const d = document.createElement('div');
+  d.className = 'pwa-toast save-toast' + (error ? ' danger' : '');
+  d.setAttribute('role', 'status');
+  d.textContent = msg;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), error ? 12000 : 7000);
 }
 
 /**
@@ -60,24 +72,33 @@ export function download(filename: string, data: Blob | string, mime = 'text/pla
  * Devuelve false si se cancela el diálogo.
  */
 export async function saveFile(filename: string, produce: () => Promise<Blob | string> | Blob | string, mime = 'text/plain;charset=utf-8'): Promise<boolean> {
-  const picker = (window as any).showSaveFilePicker;
-  if (typeof picker === 'function' && window.isSecureContext && window.top === window) {
-    let handle: any = null;
-    try {
-      handle = await picker({ suggestedName: filename });
-    } catch (e: any) {
-      if (e?.name === 'AbortError') return false;
+  try {
+    const picker = (window as any).showSaveFilePicker;
+    if (typeof picker === 'function' && window.isSecureContext && window.top === window) {
+      let handle: any = null;
+      try {
+        handle = await picker({ suggestedName: filename });
+      } catch (e: any) {
+        if (e?.name === 'AbortError') return false;
+      }
+      if (handle) {
+        notify(`Preparando «${filename}»…`);
+        const data = await produce();
+        const w = await handle.createWritable();
+        await w.write(typeof data === 'string' ? new Blob([data], { type: mime }) : data);
+        await w.close();
+        notify(`✓ Guardado «${handle.name || filename}».`);
+        return true;
+      }
     }
-    if (handle) {
-      const data = await produce();
-      const w = await handle.createWritable();
-      await w.write(typeof data === 'string' ? new Blob([data], { type: mime }) : data);
-      await w.close();
-      return true;
-    }
+    notify(`Preparando «${filename}»…`);
+    download(filename, await produce(), mime);
+    notify(`✓ Descargado «${filename}». Lo encontrarás en la carpeta de descargas del navegador.`);
+    return true;
+  } catch (e: any) {
+    notify(`No se pudo guardar «${filename}»: ${e?.message || e}`, true);
+    return false;
   }
-  download(filename, await produce(), mime);
-  return true;
 }
 
 export const safeName =(s: string) =>
