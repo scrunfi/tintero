@@ -6,7 +6,7 @@ import { sortManuscript } from '../lib/data';
 import { DEFAULT_COMPILE } from '../lib/constants';
 import { buildBibleHtml, compile, exportManuscript, fullHtml, printHtml } from '../lib/export';
 import { exportProjectFile } from '../lib/backup';
-import { download, safeName } from '../lib/util';
+import { saveFile, safeName } from '../lib/util';
 
 const FORMATS = [
   { id: 'docx', name: 'Word (.docx)', desc: 'Para editoriales, correctores y concursos.' },
@@ -101,7 +101,7 @@ export default function ExportPage() {
 
             <h3>Otros</h3>
             <div className="format-grid">
-              <button className="format" onClick={async () => download(`${safeName(p.title)}_biblia.html`, await buildBibleHtml(pid), 'text/html;charset=utf-8')}><strong>Biblia del proyecto (HTML)</strong><span className="small muted">Arquitectura, fichas de personajes, lugares, objetos y escaleta.</span></button>
+              <button className="format" onClick={() => saveFile(`${safeName(p.title)}_biblia.html`, () => buildBibleHtml(pid), 'text/html;charset=utf-8')}><strong>Biblia del proyecto (HTML)</strong><span className="small muted">Arquitectura, fichas de personajes, lugares, objetos y escaleta.</span></button>
               <button className="format" onClick={async () => printHtml(await buildBibleHtml(pid))}><strong>Biblia del proyecto (PDF)</strong><span className="small muted">Lo mismo, para imprimir o guardar como PDF.</span></button>
               <button className="format" onClick={() => exportProjectFile(pid)}><strong>Copia del proyecto (.json)</strong><span className="small muted">Archivo completo para restaurarlo o abrirlo en otro navegador.</span></button>
             </div>

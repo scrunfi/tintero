@@ -4,7 +4,7 @@ import { db, type Character, type CompileSettings, type Project } from '../db';
 import { orderedManuscript } from './data';
 import { CHARACTER_SECTIONS } from './constants';
 import { compiledToMobi } from './mobi';
-import { download, safeName, stripHtml, toRoman, numberToWords, cap, escapeHtml } from './util';
+import { saveFile, safeName, stripHtml, toRoman, numberToWords, cap, escapeHtml } from './util';
 
 export interface CompiledChapter { id: string; part?: string; heading: string; scenes: { title: string; html: string }[] }
 /** Página de cortesía: dedicatoria, epígrafe, agradecimientos… */
@@ -443,17 +443,21 @@ export async function buildBibleHtml(projectId: string) {
 }
 
 export async function exportManuscript(projectId: string, format: 'docx' | 'epub' | 'mobi' | 'pdf' | 'html' | 'md' | 'txt', s: CompileSettings, chapterIds?: string[]) {
-  const c = await compile(projectId, s, chapterIds);
-  const name = safeName(c.project.title);
-  switch (format) {
-    case 'docx': return download(`${name}.docx`, await compiledToDocx(c, s));
-    case 'epub': return download(`${name}.epub`, await compiledToEpub(c, s));
-    case 'mobi': return download(`${name}.mobi`, await compiledToMobi(c, s));
-    case 'pdf': return printHtml(fullHtml(c, s));
-    case 'html': return download(`${name}.html`, fullHtml(c, s), 'text/html;charset=utf-8');
-    case 'md': return download(`${name}.md`, compiledToMarkdown(c, s), 'text/markdown;charset=utf-8');
-    case 'txt': return download(`${name}.txt`, compiledToText(c, s));
-  }
+  if (format === 'pdf') return printHtml(fullHtml(await compile(projectId, s, chapterIds), s));
+  // El diálogo «Guardar como» se abre antes de compilar, aún dentro del clic.
+  const name = safeName((await db.projects.get(projectId))?.title || '');
+  const mime = { html: 'text/html;charset=utf-8', md: 'text/markdown;charset=utf-8' }[format as string];
+  await saveFile(`${name}.${format}`, async () => {
+    const c = await compile(projectId, s, chapterIds);
+    switch (format) {
+      case 'docx': return compiledToDocx(c, s);
+      case 'epub': return compiledToEpub(c, s);
+      case 'mobi': return compiledToMobi(c, s);
+      case 'html': return fullHtml(c, s);
+      case 'md': return compiledToMarkdown(c, s);
+      default: return compiledToText(c, s);
+    }
+  }, mime);
 }
 
 export { cap };

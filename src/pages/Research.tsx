@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type ResearchItem } from '../db';
 import { usePid } from '../hooks';
-import { download, readFileAsDataURL, resizeImage, uid } from '../lib/util';
+import { saveFile, readFileAsDataURL, resizeImage, uid } from '../lib/util';
 import { trashResearch } from '../lib/trash';
 import RichEditor from '../components/RichEditor';
 import { EditableTitle, Empty, TextField } from '../components/ui';
@@ -81,7 +81,7 @@ export default function Research() {
               <div className="row">
                 <span className="big-ico">{ICON[cur.type]}</span>
                 <EditableTitle value={cur.title} onSave={(title) => db.research.update(cur.id, { title })} className="h2 grow" />
-                {cur.data && <button className="btn small" onClick={() => fetch(cur.data).then((r) => r.blob()).then((b) => download(cur.title + extOf(cur.mime), b))}>⬇ Descargar</button>}
+                {cur.data && <button className="btn small" onClick={() => saveFile(cur.title + extOf(cur.mime), () => fetch(cur.data).then((r) => r.blob()))}>⬇ Descargar</button>}
                 <button className="btn small danger" onClick={() => remove(cur)}>Eliminar</button>
               </div>
               {cur.type === 'link' && (

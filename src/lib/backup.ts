@@ -1,5 +1,5 @@
 import { db, PROJECT_TABLES, type Project } from '../db';
-import { download, safeName, uid, todayStr } from './util';
+import { saveFile, safeName, uid, todayStr } from './util';
 
 export interface ProjectBundle {
   format: 'tintero';
@@ -18,15 +18,17 @@ export async function bundleProject(projectId: string): Promise<ProjectBundle> {
 }
 
 export async function exportProjectFile(projectId: string) {
-  const b = await bundleProject(projectId);
-  download(`${safeName(b.project.title)}_${todayStr()}.tintero.json`, JSON.stringify(b), 'application/json');
+  const title = (await db.projects.get(projectId))?.title || '';
+  await saveFile(`${safeName(title)}_${todayStr()}.tintero.json`, async () => JSON.stringify(await bundleProject(projectId)), 'application/json');
 }
 
 export async function exportAllFile() {
-  const projects = await db.projects.toArray();
-  const bundles = [];
-  for (const p of projects) bundles.push(await bundleProject(p.id));
-  download(`tintero_copia_completa_${todayStr()}.json`, JSON.stringify({ format: 'tintero-all', version: 1, bundles }), 'application/json');
+  await saveFile(`tintero_copia_completa_${todayStr()}.json`, async () => {
+    const projects = await db.projects.toArray();
+    const bundles = [];
+    for (const p of projects) bundles.push(await bundleProject(p.id));
+    return JSON.stringify({ format: 'tintero-all', version: 1, bundles });
+  }, 'application/json');
 }
 
 /** Importa un proyecto como copia nueva, regenerando todos los identificadores. */

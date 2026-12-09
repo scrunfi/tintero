@@ -53,7 +53,34 @@ export function download(filename: string, data: Blob | string, mime = 'text/pla
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export const safeName = (s: string) =>
+/**
+ * Guarda un archivo pidiendo antes dónde («Guardar como», en Chrome y Edge). El diálogo se abre
+ * en el mismo clic, antes de preparar el archivo, así el navegador no lo trata como una descarga
+ * automática (que puede bloquear en silencio). En otros navegadores, descarga normal.
+ * Devuelve false si se cancela el diálogo.
+ */
+export async function saveFile(filename: string, produce: () => Promise<Blob | string> | Blob | string, mime = 'text/plain;charset=utf-8'): Promise<boolean> {
+  const picker = (window as any).showSaveFilePicker;
+  if (typeof picker === 'function' && window.isSecureContext && window.top === window) {
+    let handle: any = null;
+    try {
+      handle = await picker({ suggestedName: filename });
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return false;
+    }
+    if (handle) {
+      const data = await produce();
+      const w = await handle.createWritable();
+      await w.write(typeof data === 'string' ? new Blob([data], { type: mime }) : data);
+      await w.close();
+      return true;
+    }
+  }
+  download(filename, await produce(), mime);
+  return true;
+}
+
+export const safeName =(s: string) =>
   (s || 'sin-titulo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'sin-titulo';
 
 export function readFileAsDataURL(file: File): Promise<string> {
