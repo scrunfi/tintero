@@ -13,7 +13,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
-const TABLES = ['projects', ...PROJECT_TABLES, 'trash'] as const;
+const TABLES = ['projects', ...PROJECT_TABLES, 'trash', 'ideas'] as const;
 type SyncTable = (typeof TABLES)[number];
 const POLL_MS = 20000;
 const CHUNK_BYTES = 1_500_000;

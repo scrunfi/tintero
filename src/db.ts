@@ -211,6 +211,19 @@ export interface TrashEntry {
   refs?: { table: 'scenes' | 'chapters'; id: string; field: string }[];
 }
 
+/** Idea suelta para una historia futura (no pertenece a ningún proyecto). */
+export interface Idea {
+  id: string;
+  title: string;
+  text: string;
+  tags: string[];
+  pinned?: boolean;
+  /** Proyecto creado a partir de esta idea, si lo hay. */
+  projectId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface KV { key: string; value: unknown }
 
 /** Cambio local pendiente de subir a la nube. */
@@ -234,6 +247,7 @@ class TinteroDB extends Dexie {
   sprints!: Table<Sprint, string>;
   trash!: Table<TrashEntry, string>;
   versions!: Table<Version, string>;
+  ideas!: Table<Idea, string>;
   kv!: Table<KV, string>;
   pending!: Table<PendingChange, string>;
 
@@ -259,6 +273,7 @@ class TinteroDB extends Dexie {
     this.version(3).stores({ sprints: 'id, projectId', trash: 'id, projectId, deletedAt' });
     this.version(4).stores({ versions: 'id, projectId, createdAt' });
     this.version(5).stores({ gallery: 'id, projectId' });
+    this.version(6).stores({ ideas: 'id, updatedAt' });
   }
 }
 

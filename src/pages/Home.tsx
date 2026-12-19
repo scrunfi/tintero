@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
-import { db } from '../db';
+import { db, type Idea } from '../db';
 import { createProject } from '../lib/data';
 import { TRASH_DAYS, daysLeft, purgeProject, restoreProject, trashProject } from '../lib/trash';
 import { TEMPLATES } from '../lib/templates';
@@ -11,6 +11,7 @@ import { Modal } from '../components/ui';
 import AppSettingsModal from '../components/AppSettingsModal';
 import AccountModal, { SyncBadge } from '../components/Account';
 import ImportDraftModal from '../components/ImportDraft';
+import Ideas from '../components/Ideas';
 
 export default function Home() {
   const nav = useNavigate();
@@ -24,6 +25,8 @@ export default function Home() {
     return m;
   }) ?? {};
   const [creating, setCreating] = useState(false);
+  const [fromIdea, setFromIdea] = useState<Idea | null>(null);
+  const nIdeas = useLiveQuery(() => db.ideas.count()) ?? 0;
   const [drafting, setDrafting] = useState(false);
   // Última escena en la que se trabajó (de cualquier proyecto que no esté en la papelera).
   const lastScene = useLiveQuery(async () => {
@@ -57,7 +60,7 @@ export default function Home() {
           <SyncBadge onClick={() => setAccount(true)} />
           <button className="btn" onClick={() => fileRef.current?.click()} title="Abrir una copia de un proyecto de Tintero (.json)">Importar proyecto</button>
           <button className="btn" onClick={() => setDrafting(true)} title="Crear un proyecto a partir de un borrador de Word (.docx) o LibreOffice (.odt)">Importar borrador</button>
-          <button className="btn" onClick={exportAllFile} disabled={!projects.length}>Copia de todo</button>
+          <button className="btn" onClick={exportAllFile} disabled={!projects.length && !nIdeas}>Copia de todo</button>
           <button className="btn" onClick={() => setPrefs(true)}>⚙ Preferencias</button>
           {trashed.length > 0 && <button className="btn" onClick={() => setShowTrash(true)}>🗑 Papelera ({trashed.length})</button>}
           <button className="btn primary" onClick={() => setCreating(true)}>＋ Nuevo proyecto</button>
@@ -105,9 +108,10 @@ export default function Home() {
             ))}
           </div>
         </>)}
+        <Ideas onMakeProject={(i) => { setFromIdea(i); setCreating(true); }} />
       </main>
       {drafting && <ImportDraftModal onClose={() => setDrafting(false)} onDone={(id) => nav(`/p/${id}`)} />}
-      {creating && <NewProjectModal onClose={() => setCreating(false)} onCreated={(id) => nav(`/p/${id}`)} />}
+      {creating && <NewProjectModal idea={fromIdea} onClose={() => { setCreating(false); setFromIdea(null); }} onCreated={(id) => nav(`/p/${id}`)} />}
       {prefs && <AppSettingsModal onClose={() => setPrefs(false)} />}
       {showTrash && (
         <Modal title="Proyectos en la papelera" onClose={() => setShowTrash(false)}>
@@ -131,8 +135,8 @@ export default function Home() {
   );
 }
 
-function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
-  const [title, setTitle] = useState('');
+function NewProjectModal({ idea, onClose, onCreated }: { idea?: Idea | null; onClose: () => void; onCreated: (id: string) => void }) {
+  const [title, setTitle] = useState(idea?.title ?? '');
   const [author, setAuthor] = useState('');
   const [genre, setGenre] = useState('');
   const [wordGoal, setWordGoal] = useState(80000);
@@ -141,13 +145,15 @@ function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const nBeats = cur.parts.reduce((a, p) => a + p.beats.length, 0);
   const ok = async () => {
     if (!title.trim()) return;
-    const p = await createProject({ title: title.trim(), author, genre, wordGoal }, tpl);
+    const p = await createProject({ title: title.trim(), author, genre, wordGoal, ...(idea ? { premise: textToHtml(idea.text) } : {}) }, tpl);
+    if (idea) await db.ideas.update(idea.id, { projectId: p.id });
     onClose();
     onCreated(p.id);
   };
   return (
-    <Modal title="Nuevo proyecto" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={ok} disabled={!title.trim()}>Crear</button></>}>
+    <Modal title={idea ? 'Nuevo proyecto a partir de una idea' : 'Nuevo proyecto'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={ok} disabled={!title.trim()}>Crear</button></>}>
       <label className="field"><span>Título</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok()} /></label>
+      {idea && <p className="small muted">La idea se guardará como premisa del proyecto.</p>}
       <label className="field"><span>Autor/a</span><input value={author} onChange={(e) => setAuthor(e.target.value)} /></label>
       <label className="field"><span>Género</span><input value={genre} placeholder="Novela negra, fantasía, ficción histórica…" onChange={(e) => setGenre(e.target.value)} /></label>
       <label className="field"><span>Objetivo de palabras</span><input type="number" min={0} step={1000} value={wordGoal} onChange={(e) => setWordGoal(+e.target.value)} /></label>
@@ -159,4 +165,10 @@ function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreate
       <p className="small muted">{cur.description}{nBeats ? ` Se crearán ${nBeats} capítulos, uno por cada punto, con una guía de lo que debe ocurrir en el motivo del capítulo y en la sinopsis de su escena. Puedes renombrarlos, fusionarlos o borrarlos.` : ''}</p>
     </Modal>
   );
+}
+
+/** Texto plano de una idea → párrafos HTML para el editor de la premisa. */
+function textToHtml(t: string) {
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return t.split(/\n{2,}/).map((par) => `<p>${esc(par.trim()).replace(/\n/g, '<br>')}</p>`).join('');
 }

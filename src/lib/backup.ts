@@ -27,7 +27,8 @@ export async function exportAllFile() {
     const projects = await db.projects.toArray();
     const bundles = [];
     for (const p of projects) bundles.push(await bundleProject(p.id));
-    return JSON.stringify({ format: 'tintero-all', version: 1, bundles });
+    const ideas = await db.ideas.toArray();
+    return JSON.stringify({ format: 'tintero-all', version: 1, bundles, ideas });
   }, 'application/json');
 }
 
@@ -58,6 +59,11 @@ export async function importFile(file: File): Promise<string[]> {
   if (data.format === 'tintero-all') {
     const ids = [];
     for (const b of data.bundles) ids.push(await importBundle(b));
+    // Las ideas conservan su id: importar dos veces la misma copia no las duplica.
+    if (Array.isArray(data.ideas) && data.ideas.length) {
+      const have = new Set((await db.ideas.toCollection().primaryKeys()) as string[]);
+      await db.ideas.bulkAdd(data.ideas.filter((i: any) => i?.id && !have.has(i.id)).map((i: any) => ({ ...i, projectId: undefined })));
+    }
     return ids;
   }
   return [await importBundle(data)];
