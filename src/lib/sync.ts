@@ -152,15 +152,28 @@ async function push(uid: string): Promise<string[]> {
 
 /* ------------------------------------ Bajada ------------------------------------ */
 
-async function pull(uid: string, full: boolean): Promise<Set<string>> {
+/* El cursor incremental solo vale para las tablas que este dispositivo ya conocía al avanzarlo:
+ * una versión antigua de la app se salta las filas de tablas que aún no existían (p. ej. «ideas»)
+ * pero mueve el cursor igualmente. Por eso se guarda qué tablas cubre y, si aparece una nueva,
+ * se descarga entera esa tabla antes de seguir con la sincronización normal. */
+async function catchUpNewTables(uid: string) {
+  const key = 'syncTables:' + uid;
+  const known = (await db.kv.get(key))?.value as string[] | undefined;
+  const fresh = TABLES.filter((t) => !known?.includes(t));
+  if (fresh.length) await pull(uid, true, fresh);
+  await db.kv.put({ key, value: [...TABLES] });
+}
+
+async function pull(uid: string, full: boolean, only?: readonly string[]): Promise<Set<string>> {
   const seen = new Set<string>();
   const cursorKey = 'syncCursor:' + uid;
   const saved = full ? null : ((await db.kv.get(cursorKey))?.value as string | undefined);
   let since = saved ? new Date(new Date(saved).getTime() - 10000).toISOString() : '1970-01-01T00:00:00Z';
   let newest = saved ?? since;
   for (;;) {
-    const { data, error } = await supabase.from('records').select('tbl,id,data,deleted,updated_at')
-      .gt('updated_at', since).order('updated_at', { ascending: true }).limit(150);
+    let q = supabase.from('records').select('tbl,id,data,deleted,updated_at').gt('updated_at', since);
+    if (only) q = q.in('tbl', [...only]);
+    const { data, error } = await q.order('updated_at', { ascending: true }).limit(150);
     if (error) throw error;
     if (!data?.length) break;
     const pendingKeys = new Set((await db.pending.toArray()).map((p) => p.key));
@@ -185,7 +198,7 @@ async function pull(uid: string, full: boolean): Promise<Set<string>> {
     if (since > newest) newest = since;
     if (data.length < 150) break;
   }
-  await db.kv.put({ key: cursorKey, value: newest });
+  if (!only) await db.kv.put({ key: cursorKey, value: newest });
   return seen;
 }
 
@@ -223,8 +236,10 @@ async function syncOnce() {
         if (missing.length) await db.pending.bulkPut(missing.map((id) => ({ key: k(t, id), tbl: t, id, ts: Date.now() + Math.random() })));
       }
       await db.kv.put({ key: 'syncUser', value: uid });
+      await db.kv.put({ key: 'syncTables:' + uid, value: [...TABLES] });
     }
     linkedUser = uid;
+    await catchUpNewTables(uid);
     const errors = await push(uid);
     await pull(uid, false);
     // Escenas que llegaron con Markdown pegado como código: traducirlas y subir la versión corregida.
